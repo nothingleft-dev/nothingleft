@@ -24,6 +24,7 @@ import { useProjects } from '@hooks/use-projects';
 import { useSprints } from '@hooks/use-sprints';
 
 const LAST_PROJECT_KEY = 'nl:create-issue:last-project';
+export const TITLE_INPUT_ID = 'create-issue-title';
 
 const readLastProject = () => {
   try {
@@ -135,6 +136,8 @@ export function useIssueDraft({ routeProject, initial, parent: parentKey = null,
   const [description, setDescription] = useState(initial?.description ?? '');
   const [fields, setFields] = useState<DraftFields>(initial?.fields ?? EMPTY_FIELDS);
   const [showRequired, setShowRequired] = useState(false);
+  const [titleMissing, setTitleMissing] = useState(false);
+  const [focusRequired, setFocusRequired] = useState(0);
   const customFields = useCustomFields(projectKey);
   const types = useSchemaValues(projectKey, 'types');
   const sprint = draftSprint(fields, useSprints(projectKey).data);
@@ -160,7 +163,7 @@ export function useIssueDraft({ routeProject, initial, parent: parentKey = null,
   // A refusal says what to change; a fault on our side or the network's can only be retried.
   const fault = create.error !== null && !(isApiError(create.error) && create.error.status < 500);
   const failure = fault
-    ? 'Could not create the issue. Something went wrong on our side; your draft is kept.'
+    ? 'Could not create the issue on our side. Your draft is kept; try again.'
     : (error.summary ?? Object.values(error.fields)[0] ?? null);
   const size = checkMarkdownSize(description);
 
@@ -186,8 +189,8 @@ export function useIssueDraft({ routeProject, initial, parent: parentKey = null,
       }
     : null;
 
-  const canSubmit =
-    body !== null && title.trim() !== '' && !create.isPending && size.level !== 'too_large' && !uploader.busy;
+  // An empty title is not a reason to disable Create: pressing it says what is missing and where.
+  const canSubmit = body !== null && !create.isPending && size.level !== 'too_large' && !uploader.busy;
 
   // The same body retried keeps its key, so a dropped response cannot file the issue twice.
   const idempotencyKeyFor = (serialized: string) => {
@@ -197,7 +200,16 @@ export function useIssueDraft({ routeProject, initial, parent: parentKey = null,
 
   const submit = () => {
     if (!body || !canSubmit) return;
-    if (requiredMissing.length > 0) return setShowRequired(true);
+    if (body.title === '') {
+      setTitleMissing(true);
+      document.getElementById(TITLE_INPUT_ID)?.focus();
+      return;
+    }
+    if (requiredMissing.length > 0) {
+      setShowRequired(true);
+      setFocusRequired(n => n + 1);
+      return;
+    }
     const serialized = JSON.stringify(body);
     create.mutate(
       { body, idempotencyKey: idempotencyKeyFor(serialized) },
@@ -233,7 +245,11 @@ export function useIssueDraft({ routeProject, initial, parent: parentKey = null,
     project,
     selectProject,
     title,
-    setTitle,
+    setTitle: (next: string) => {
+      setTitle(next);
+      if (next.trim() !== '') setTitleMissing(false);
+    },
+    titleMissing,
     description,
     setDescription,
     fields,
@@ -251,6 +267,8 @@ export function useIssueDraft({ routeProject, initial, parent: parentKey = null,
     typeName,
     error,
     failure,
+    faulted: fault,
+    focusRequired,
     pending: create.isPending,
     canSubmit,
     submit,

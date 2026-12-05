@@ -135,6 +135,7 @@ export function SidebarField(props: SidebarFieldProps) {
           ref={strip ? node => setBounds(node?.closest('[data-popover-bounds]') ?? null) : undefined}
           type="button"
           aria-label={cue === 'open' ? `${label}: show` : `${label}: change`}
+          data-invalid={props.invalid || undefined}
           className={cn(rowClass, 'group/field hover:bg-hover data-[state=open]:bg-hover')}
         >
           <Body {...props} editable={cue === 'edit'} opens={cue === 'open'} />

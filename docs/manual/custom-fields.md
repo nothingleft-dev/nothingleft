@@ -75,8 +75,9 @@ If a change is refused - a required field cleared, a number outside its range - 
 shows under the field and it keeps its value.
 
 When you create an issue, the fields that apply to its type follow the standard ones, with
-their defaults already filled in. A required field carries a red `*`, and creating without it
-says which fields are missing. Changing the type changes the set.
+their defaults already filled in. Required fields come first, marked `*`; creating without
+them names the missing ones and moves to the first. In the quick dialog, optional fields nobody
+has filled wait in one _+N more_ menu: pick one to fill it in. Changing the type changes the set.
 
 Every change is recorded in the issue's history, as _Severity: High → Critical_, and
 corrections made within a few minutes collapse into one entry, as for any other field.

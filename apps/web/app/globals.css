@@ -1275,6 +1275,12 @@
   cursor: pointer;
 }
 
+/* Muted hints (a key, a username, a count) fall under 4.5:1 on the highlighted row; they step up to secondary. */
+:is([data-slot='command-item'][data-selected='true'], [data-slot='dropdown-menu-item'][data-highlighted])
+  .text-text-muted {
+  color: var(--text-secondary);
+}
+
 /* ---- Primitive overrides ----------------------------------------------------
    components/ui/* is shadcn output and is never hand-edited, so the system's rules for
    those primitives live here. Unlayered so they outrank the utilities the primitives carry. */
@@ -2097,6 +2103,13 @@
     animation-timeline: scroll(self inline);
   }
 
+  /* A visible bar under anything that scrolls sideways: the fade alone reads as a cut. */
+  .md pre,
+  .md table {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
   .md pre code {
     background: none;
     padding: 0;
@@ -2112,6 +2125,16 @@
     border-collapse: collapse;
     font-size: var(--text-sm);
     line-height: var(--leading-sm);
+    /* A cut column fades at the edge, so it reads as "scroll", not as the table's end. */
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--scroll-fade-start),
+      #000 calc(100% - var(--scroll-fade)),
+      transparent
+    );
+    animation: scroll-fade-inline linear both;
+    animation-timeline: scroll(self inline);
   }
 
   .md th,
@@ -2123,6 +2146,16 @@
     /* The prose's break-anywhere would shrink cells letter by letter instead of letting the table scroll. */
     overflow-wrap: normal;
     min-width: 8ch;
+  }
+
+  /* A long cell holds a reading width, so a wide table scrolls rather than squeezing one column into a tall row. */
+  .md :is(th, td):not(.whitespace-nowrap) {
+    min-width: 32ch;
+    max-width: 60ch;
+  }
+
+  .md :is(th, td).numeric {
+    text-align: right;
   }
 
   .md th {
@@ -2398,6 +2431,8 @@
 
   .editor-content table {
     display: table;
+    mask-image: none;
+    animation: none;
     width: auto;
     margin: 0;
     table-layout: fixed;
