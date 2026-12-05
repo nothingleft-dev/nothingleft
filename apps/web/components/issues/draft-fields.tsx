@@ -1,7 +1,7 @@
 'use client';
 
-import { Fragment, useState, type ReactNode } from 'react';
-import { AlertCircle, Link2, Lock, Plus, Tag, X } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertCircle, ChevronDown, Link2, Lock, Plus, X } from 'lucide-react';
 import { parseDuration, type WorkCalendar } from '@nothingleft/format';
 import type { CustomField, CustomFieldValueInput, IssueLinkName, MemberRef, Project, TagRef } from '@nothingleft/types';
 import { TitleInput } from '@components/title-input';
@@ -24,11 +24,18 @@ import { MemberAvatar } from '@components/issues/member-avatar';
 import { AssigneeCommand, DateEditor, EstimateEditor, ValueCommand, retryOf } from '@components/issues/pickers';
 import { FIELD_TEXT, SidebarField } from '@components/issues/sidebar-field';
 import { SprintCommand, StoryPointsEditor, UNSCHEDULED } from '@components/agile/sprint-field';
-import { PriorityBadge, StatusDot, TypeBadge } from '@components/issues/value-marks';
-import { draftSprint, draftValueOf, type DraftFields, type IssueDraft } from '@components/issues/use-issue-draft';
+import { StatusDot, TypeBadge, ValueDot } from '@components/issues/value-marks';
+import { AssigneeStack } from '@components/issues/assignee-stack';
+import {
+  TITLE_INPUT_ID,
+  draftSprint,
+  draftValueOf,
+  type DraftFields,
+  type IssueDraft,
+} from '@components/issues/use-issue-draft';
 import { ProjectMark } from '@components/projects/project-mark';
 import { useProjectAssignees } from '@hooks/use-projects';
-import { useSchemaValues } from '@hooks/use-project-schema';
+import { usePriorityRise, useSchemaValues } from '@hooks/use-project-schema';
 import { useSprints } from '@hooks/use-sprints';
 import { useWorkCalendar } from '@hooks/use-work-calendar';
 import { formatCalendarDate, formatDateTime } from '@lib/datetime';
@@ -77,45 +84,10 @@ function useFieldSpecs(
   const status = statuses.data?.find(s => (fields.status ? s.name === fields.status : s.is_default));
   const assigned = (people.data ?? []).filter(p => fields.assignees.includes(p.username));
   const sprint = draftSprint(fields, sprints.data);
+  const rise = usePriorityRise(project.key, priority?.name ?? '');
   const set = (patch: Partial<DraftFields>) => setFields(f => ({ ...f, ...patch }));
 
   const specs: FieldSpec[] = [
-    {
-      id: 'type',
-      label: 'Type',
-      value: type ? type.name : null,
-      loading: types.isPending,
-      loadingWidth: 'w-7',
-      aside: type ? <TypeBadge type={type} /> : undefined,
-      editor: close => (
-        <ValueCommand
-          placeholder="Type"
-          loading={types.isPending}
-          onRetry={retryOf(types)}
-          selected={type?.name ?? null}
-          options={(types.data ?? []).map(t => ({ name: t.name, mark: <TypeBadge type={t} /> }))}
-          onSelect={name => (set({ type: name }), close())}
-        />
-      ),
-    },
-    {
-      id: 'priority',
-      label: 'Priority',
-      value: priority ? priority.name : null,
-      loading: priorities.isPending,
-      loadingWidth: 'w-12',
-      aside: priority ? <PriorityBadge priority={priority} /> : undefined,
-      editor: close => (
-        <ValueCommand
-          placeholder="Priority"
-          loading={priorities.isPending}
-          onRetry={retryOf(priorities)}
-          selected={priority?.name ?? null}
-          options={(priorities.data ?? []).map(p => ({ name: p.name, mark: <PriorityBadge priority={p} /> }))}
-          onSelect={name => (set({ priority: name }), close())}
-        />
-      ),
-    },
     {
       id: 'status',
       label: 'Status',
@@ -141,23 +113,56 @@ function useFieldSpecs(
       ),
     },
     {
+      id: 'priority',
+      label: 'Priority',
+      value: priority ? priority.name : null,
+      loading: priorities.isPending,
+      loadingWidth: 'w-12',
+      aside: priority ? <ValueDot color={priority.color} plain={!rise.raised} /> : undefined,
+      editor: close => (
+        <ValueCommand
+          placeholder="Priority"
+          loading={priorities.isPending}
+          onRetry={retryOf(priorities)}
+          selected={priority?.name ?? null}
+          options={(priorities.data ?? []).map(p => ({ name: p.name, mark: <ValueDot color={p.color} /> }))}
+          onSelect={name => (set({ priority: name }), close())}
+        />
+      ),
+    },
+    {
+      id: 'type',
+      label: 'Type',
+      value: type ? type.name : null,
+      loading: types.isPending,
+      loadingWidth: 'w-7',
+      aside: type ? <ValueDot color={type.color} /> : undefined,
+      editor: close => (
+        <ValueCommand
+          placeholder="Type"
+          loading={types.isPending}
+          onRetry={retryOf(types)}
+          selected={type?.name ?? null}
+          options={(types.data ?? []).map(t => ({ name: t.name, mark: <ValueDot color={t.color} /> }))}
+          onSelect={name => (set({ type: name }), close())}
+        />
+      ),
+    },
+    {
       id: 'assignees',
       label: 'Assignees',
       value:
-        assigned.length === 0 ? null : (
+        assigned.length === 0 ? null : assigned.length === 1 ? (
           <>
-            <span className="flex flex-none items-center">
-              {assigned.slice(0, 2).map((a, i) => (
-                <MemberAvatar
-                  key={a.username}
-                  member={a}
-                  initialsClassName="text-[10px]"
-                  className={cn('size-5 ring-[1.5px] ring-surface', i > 0 && '-ml-[2.5px]')}
-                />
-              ))}
-            </span>
-            {assigned.length === 1 ? assigned[0]!.name : `${assigned.length} people`}
+            <MemberAvatar
+              member={assigned[0]!}
+              initialsClassName="text-[10px]"
+              className="size-5 ring-[1.5px] ring-surface"
+            />
+            {assigned[0]!.name}
           </>
+        ) : (
+          <AssigneeStack assignees={assigned} short nameClassName="text-text" className="text-[length:inherit]" />
         ),
       panelEmpty: 'Unassigned',
       editor: () => (
@@ -178,16 +183,17 @@ function useFieldSpecs(
       ),
     },
     {
-      id: 'estimate',
-      label: 'Estimation',
-      value: fields.estimate ? <DraftDuration typed={fields.estimate} calendar={calendar} /> : null,
-      prefix: 'Estimation',
-      panelEmpty: '?',
+      id: 'sprint',
+      label: 'Sprint',
+      value: sprint ? sprint.name : null,
+      empty: fields.sprint === null ? UNSCHEDULED : undefined,
+      panelEmpty: UNSCHEDULED,
       editor: close => (
-        <EstimateEditor
-          value={fields.estimate ? parseDuration(fields.estimate, calendar) : null}
-          calendar={calendar}
-          onSave={typed => (set({ estimate: typed ?? undefined }), close())}
+        <SprintCommand
+          sprints={sprints.data ?? []}
+          loading={sprints.isPending}
+          selected={sprint?.slug ?? null}
+          onSelect={slug => (set({ sprint: slug }), close())}
         />
       ),
     },
@@ -195,7 +201,7 @@ function useFieldSpecs(
       id: 'start',
       label: 'Start date',
       value: fields.start_date ? formatCalendarDate(fields.start_date) : null,
-      prefix: 'Start',
+      prefix: 'Start date',
       panelEmpty: 'No start date',
       editor: close => (
         <DateField label="Start date">
@@ -210,7 +216,7 @@ function useFieldSpecs(
       id: 'due',
       label: 'Due date',
       value: fields.due_date ? formatCalendarDate(fields.due_date) : null,
-      prefix: 'Due',
+      prefix: 'Due date',
       panelEmpty: 'No due date',
       editor: close => (
         <DateField label="Due date">
@@ -219,17 +225,16 @@ function useFieldSpecs(
       ),
     },
     {
-      id: 'sprint',
-      label: 'Sprint',
-      value: sprint ? sprint.name : null,
-      empty: fields.sprint === null ? UNSCHEDULED : undefined,
-      panelEmpty: UNSCHEDULED,
+      id: 'estimate',
+      label: 'Estimation',
+      value: fields.estimate ? <DraftDuration typed={fields.estimate} calendar={calendar} /> : null,
+      prefix: 'Estimation',
+      panelEmpty: '?',
       editor: close => (
-        <SprintCommand
-          sprints={sprints.data ?? []}
-          loading={sprints.isPending}
-          selected={sprint?.slug ?? null}
-          onSelect={slug => (set({ sprint: slug }), close())}
+        <EstimateEditor
+          value={fields.estimate ? parseDuration(fields.estimate, calendar) : null}
+          calendar={calendar}
+          onSave={typed => (set({ estimate: typed ?? undefined }), close())}
         />
       ),
     },
@@ -252,38 +257,40 @@ function useFieldSpecs(
   ];
   const setCustom = (slug: string, value: CustomFieldValueInput) =>
     setFields(f => ({ ...f, custom: { ...f.custom, [slug]: value } }));
-  const customSpecs = customFields.map((field): FieldSpec => {
-    const value = draftValueOf(field, fields);
-    return {
-      id: `custom:${field.slug}`,
-      label: field.name,
-      value: draftDisplay(field, value, people.data ?? [], calendar),
-      prefix: field.name,
-      panelEmpty: emptyLabelOf(field),
-      required: field.is_required,
-      invalid: missing.some(m => m.slug === field.slug),
-      contentClassName: editorWidth(field),
-      editor: close =>
-        field.type === 'checkbox' ? (
-          <label className="flex items-center justify-between gap-3 p-3 text-sm">
-            {field.name}
-            <Switch checked={value === true} onCheckedChange={on => setCustom(field.slug, on)} />
-          </label>
-        ) : (
-          <FieldEditor
-            field={field}
-            value={value}
-            people={people.data ?? []}
-            peopleLoading={people.isPending}
-            calendar={calendar}
-            projectKey={project.key}
-            onSave={next => (setCustom(field.slug, next), close())}
-            onToggle={next => setCustom(field.slug, next)}
-            onCancel={close}
-          />
-        ),
-    };
-  });
+  const customSpecs = [...customFields.filter(f => f.is_required), ...customFields.filter(f => !f.is_required)].map(
+    (field): FieldSpec => {
+      const value = draftValueOf(field, fields);
+      return {
+        id: `custom:${field.slug}`,
+        label: field.name,
+        value: draftDisplay(field, value, people.data ?? [], calendar),
+        prefix: field.name,
+        panelEmpty: emptyLabelOf(field),
+        required: field.is_required,
+        invalid: missing.some(m => m.slug === field.slug),
+        contentClassName: editorWidth(field),
+        editor: close =>
+          field.type === 'checkbox' ? (
+            <label className="flex items-center justify-between gap-3 p-3 text-sm">
+              {field.name}
+              <Switch checked={value === true} onCheckedChange={on => setCustom(field.slug, on)} />
+            </label>
+          ) : (
+            <FieldEditor
+              field={field}
+              value={value}
+              people={people.data ?? []}
+              peopleLoading={people.isPending}
+              calendar={calendar}
+              projectKey={project.key}
+              onSave={next => (setCustom(field.slug, next), close())}
+              onToggle={next => setCustom(field.slug, next)}
+              onCancel={close}
+            />
+          ),
+      };
+    },
+  );
 
   // A project that does not track time has no Estimation field to fill in.
   const builtIn = project.time_tracking_enabled ? specs : specs.filter(spec => spec.id !== 'estimate');
@@ -344,37 +351,101 @@ interface DraftFieldsProps {
 
 const isCustom = (spec: FieldSpec | undefined) => spec?.id.startsWith('custom:') ?? false;
 
-// Fixed rows, so a value that widens one chip never moves another onto the next line.
-const CHIP_ROW: Record<string, number> = { type: 0, priority: 0, status: 0, assignees: 0 };
-const chipRowOf = (spec: FieldSpec) => (isCustom(spec) ? 2 : (CHIP_ROW[spec.id] ?? 1));
+const KEY_FIELDS = new Set(['status', 'priority', 'type', 'assignees']);
+
+function useFocusFirstMissing(draft: IssueDraft) {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (draft.focusRequired === 0) return;
+    root.current?.querySelector<HTMLElement>('[data-invalid]')?.focus();
+  }, [draft.focusRequired]);
+  return root;
+}
 
 /** The dialog's compact rows: each chip names its field until it holds a value, then the value with its field. */
 export function DraftChips({ draft, project }: DraftFieldsProps) {
   const specs = useFieldSpecs(project, draft.fields, draft.setFields, draft.applicableFields, draft.requiredMissing);
   const [open, setOpen] = useState<string | null>(null);
-  const rows = [0, 1, 2].map(row => specs.filter(spec => chipRowOf(spec) === row));
+  const [added, setAdded] = useState<readonly string[]>([]);
+  const root = useFocusFirstMissing(draft);
+
+  const builtIn = specs.filter(spec => !isCustom(spec));
+  const required = specs.filter(spec => isCustom(spec) && spec.required);
+  const optional = specs.filter(spec => isCustom(spec) && !spec.required);
+  // Optional fields nobody has filled wait in one menu, so the required ones are never lost among them.
+  const folded = optional.filter(spec => spec.value === null && !added.includes(spec.id));
+  const shownOptional = optional.filter(spec => !folded.includes(spec));
+
+  const chip = (spec: FieldSpec) => (
+    <DraftChip key={spec.id} spec={spec} open={open === spec.id} onOpenChange={o => setOpen(o ? spec.id : null)} />
+  );
 
   return (
-    <div className="flex flex-col gap-1.5">
-      {rows.map((row, index) =>
-        row.length === 0 ? null : (
-          <Fragment key={index}>
-            {index === 2 ? <p className="pt-1.5 text-xs text-text-secondary">Custom fields</p> : null}
-            <div className="flex flex-wrap gap-1.5">
-              {row.map(spec => (
-                <DraftChip
-                  key={spec.id}
-                  spec={spec}
-                  open={open === spec.id}
-                  onOpenChange={o => setOpen(o ? spec.id : null)}
-                />
-              ))}
-            </div>
-          </Fragment>
-        ),
-      )}
-      <RequiredMissing draft={draft} />
+    <div ref={root} className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap gap-1.5">{builtIn.filter(spec => KEY_FIELDS.has(spec.id)).map(chip)}</div>
+      <div className="flex flex-wrap gap-1.5">{builtIn.filter(spec => !KEY_FIELDS.has(spec.id)).map(chip)}</div>
+      {required.length > 0 ? (
+        <>
+          <p className="pt-2 text-xs text-text-secondary">
+            {draft.typeName ? `Required for ${draft.typeName}` : 'Required'}
+          </p>
+          <div className="flex flex-wrap gap-1.5">{required.map(chip)}</div>
+          <RequiredMissing draft={draft} />
+        </>
+      ) : null}
+      {optional.length > 0 ? (
+        <>
+          <p className="pt-2 text-xs text-text-secondary">Custom fields</p>
+          <div className="flex flex-wrap gap-1.5">
+            {shownOptional.map(chip)}
+            {folded.length > 0 ? (
+              <MoreFields
+                fields={folded}
+                label={shownOptional.length > 0 ? `${folded.length} more` : `${folded.length} optional fields`}
+                onPick={id => {
+                  setAdded(current => [...current, id]);
+                  setOpen(id);
+                }}
+              />
+            ) : null}
+          </div>
+        </>
+      ) : null}
     </div>
+  );
+}
+
+function MoreFields({
+  fields,
+  label,
+  onPick,
+}: {
+  fields: readonly FieldSpec[];
+  label: string;
+  onPick: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="xs" className="gap-1.5 border-dashed font-normal">
+          <Plus aria-hidden className="-ml-0.5 size-3 text-text-secondary" />
+          <span className="text-text-secondary">{label}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="top" collisionPadding={16} className="w-[240px] p-0">
+        <ValueCommand
+          placeholder="Find a field"
+          selected={null}
+          options={fields.map(f => ({ name: f.label }))}
+          onSelect={name => {
+            const field = fields.find(f => f.label === name);
+            setOpen(false);
+            if (field) onPick(field.id);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -395,6 +466,7 @@ function DraftChip({ spec, open, onOpenChange }: DraftChipProps) {
           size="xs"
           aria-label={spec.required ? `${spec.label}, required` : spec.label}
           aria-invalid={spec.invalid || undefined}
+          data-invalid={spec.invalid || undefined}
           title={spec.label}
           className={cn(
             'gap-1.5 font-normal',
@@ -415,7 +487,7 @@ function DraftChip({ spec, open, onOpenChange }: DraftChipProps) {
               {spec.value ?? (
                 <span className={spec.invalid ? undefined : 'text-text-secondary'}>{spec.empty ?? spec.label}</span>
               )}
-              {spec.required ? (
+              {spec.required && spec.value === null ? (
                 <span aria-hidden className={cn('-ml-1', spec.invalid ? 'text-danger-fg' : 'text-text-secondary')}>
                   *
                 </span>
@@ -437,25 +509,27 @@ function DraftChip({ spec, open, onOpenChange }: DraftChipProps) {
 }
 
 const PANEL_GROUP: Record<string, number> = {
-  type: 0,
-  priority: 0,
   status: 0,
+  priority: 0,
+  type: 0,
   assignees: 1,
-  estimate: 2,
+  sprint: 2,
   start: 2,
   due: 2,
-  sprint: 3,
+  estimate: 3,
   points: 3,
 };
-const panelGroupOf = (spec: FieldSpec) => (isCustom(spec) ? 4 : (PANEL_GROUP[spec.id] ?? 2));
+const panelGroupOf = (spec: FieldSpec) => (isCustom(spec) ? (spec.required ? 4 : 5) : (PANEL_GROUP[spec.id] ?? 2));
 
 /** The full page's field column, the same rows as the issue page sidebar, grouped. */
 export function DraftPanel({ draft, project }: DraftFieldsProps) {
   const specs = useFieldSpecs(project, draft.fields, draft.setFields, draft.applicableFields, draft.requiredMissing);
   const [open, setOpen] = useState<string | null>(null);
+  const root = useFocusFirstMissing(draft);
+  const lastRequired = specs.findLastIndex(spec => isCustom(spec) && spec.required);
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div ref={root} className="flex flex-col gap-0.5">
       {specs.map((spec, index) => (
         <Fragment key={spec.id}>
           {index > 0 && panelGroupOf(spec) !== panelGroupOf(specs[index - 1]!) ? (
@@ -481,11 +555,13 @@ export function DraftPanel({ draft, project }: DraftFieldsProps) {
               </>
             )}
           </SidebarField>
+          {index === lastRequired ? (
+            <div className="px-2 pt-1 empty:hidden">
+              <RequiredMissing draft={draft} />
+            </div>
+          ) : null}
         </Fragment>
       ))}
-      <div className="px-2 pt-1 empty:hidden">
-        <RequiredMissing draft={draft} />
-      </div>
     </div>
   );
 }
@@ -498,8 +574,11 @@ function RequiredMissing({ draft }: { draft: IssueDraft }) {
   if (missing.length === 0) return null;
   const forType = draft.typeName ? `${draft.typeName} issues` : 'this type';
   return (
-    <p role="alert" className="text-xs text-danger-fg">
-      {listOf(missing.map(f => f.name))} {missing.length === 1 ? 'is' : 'are'} required for {forType}.
+    <p role="alert" className="flex items-start gap-1.5 text-xs text-danger-fg">
+      <AlertCircle aria-hidden className="mt-px size-3.5 flex-none" />
+      <span>
+        {listOf(missing.map(f => f.name))} {missing.length === 1 ? 'is' : 'are'} required for {forType}.
+      </span>
     </p>
   );
 }
@@ -532,6 +611,7 @@ export function DraftProjectPicker({ draft, className }: ProjectPickerProps) {
           ) : (
             <span className="max-w-48 truncate">{project?.name ?? 'Choose a project'}</span>
           )}
+          <ChevronDown aria-hidden className="text-text-secondary" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[280px] p-0">
@@ -575,44 +655,47 @@ export function DraftText({ draft, large, withLinks = false }: DraftTextProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-0.5 border-b border-border-strong focus-within:border-(--focus-soft) focus-within:shadow-[0_1px_0_0_var(--focus-soft)]">
-        <label htmlFor="create-issue-title" className="sr-only">
+        <label htmlFor={TITLE_INPUT_ID} className="sr-only">
           Title
         </label>
         <TitleInput
-          id="create-issue-title"
+          id={TITLE_INPUT_ID}
           autoFocus
           value={draft.title}
           onValueChange={draft.setTitle}
           placeholder="Issue title"
-          aria-invalid={Boolean(draft.error.fields['title'])}
+          aria-invalid={draft.titleMissing || Boolean(draft.error.fields['title'])}
+          aria-describedby={draft.titleMissing ? 'create-issue-title-hint' : undefined}
           className={cn(
             'min-w-0 flex-1 bg-transparent py-1.5 font-semibold text-text [overflow-wrap:anywhere] placeholder:text-text-muted focus-visible:shadow-none',
             large ? 'text-2xl tracking-tight' : 'text-lg',
           )}
         />
-        <DraftAction label="Add tag" onClick={() => setTagging(true)}>
-          <Tag />
-        </DraftAction>
         {withLinks ? (
           <DraftAction label="Add links" pressed={linking} onClick={() => setLinking(v => !v)}>
             <Link2 />
           </DraftAction>
         ) : null}
       </div>
-      {draft.tags.length > 0 || tagging ? (
-        <div className="flex flex-wrap items-center gap-1.5" aria-label="Tags">
-          {draft.tags.map(t => (
-            <TagChip key={t.slug} tag={t} onRemove={() => setTag(t, false)} />
-          ))}
-          <TagPicker
-            applied={draft.tags}
-            open={tagging}
-            onOpenChange={setTagging}
-            onChange={setTag}
-            empty={draft.tags.length === 0}
-          />
-        </div>
+      {draft.titleMissing ? (
+        <p id="create-issue-title-hint" role="alert" className="flex items-center gap-1.5 text-xs text-danger-fg">
+          <AlertCircle aria-hidden className="size-3.5 flex-none" />
+          Add a title to create the issue.
+        </p>
       ) : null}
+      {/* Always on screen, so the first tag fills the row instead of pushing everything below it down. */}
+      <div className="flex flex-wrap items-center gap-1.5" aria-label="Tags">
+        {draft.tags.map(t => (
+          <TagChip key={t.slug} tag={t} onRemove={() => setTag(t, false)} />
+        ))}
+        <TagPicker
+          applied={draft.tags}
+          open={tagging}
+          onOpenChange={setTagging}
+          onChange={setTag}
+          empty={draft.tags.length === 0}
+        />
+      </div>
       <MarkdownEditor
         value={draft.description}
         onChange={draft.setDescription}

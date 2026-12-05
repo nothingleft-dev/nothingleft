@@ -279,8 +279,8 @@ choose **Create**, then pick its colour from the same grid statuses and types us
 Point at a tag and press **×** to remove it. An issue with more tags than fit on one line
 shows the rest behind **+N**; press it to see them all.
 
-You can tag a new issue while creating it, with the tag icon beside its title. On the
-full-page form the link icon next to it adds links too; if one of them cannot be made,
+You can tag a new issue while creating it, with **+ Add tag** under its title. On the
+full-page form the link icon beside the title adds links too; if one of them cannot be made,
 the issue is not created and the form says why.
 
 Renaming, recolouring, merging and deleting tags for the whole organisation is

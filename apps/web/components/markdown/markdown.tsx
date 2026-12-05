@@ -34,7 +34,8 @@ export interface MarkdownHeading {
 
 const issueHref = (key: string) => `/issue/${key}`;
 
-const SHORT_CELL = 24;
+const SHORT_CELL = 40;
+const NUMBER = /^[-+−]?[$€£]?\d[\d,. ]*(%|[a-zA-Z]{1,3})?$/;
 const MISSING_KEY = [
   'text-text-muted!',
   'underline!',
@@ -136,7 +137,17 @@ export function Markdown({ source, variant = 'description', className, onToggleT
       link.removeAttribute('target');
       link.removeAttribute('rel');
     }
-    for (const table of el.querySelectorAll('table')) table.classList.add('tabular-nums');
+    for (const table of el.querySelectorAll('table')) {
+      table.classList.add('tabular-nums');
+      // A column of figures aligns on the right, so digits line up by place value.
+      const body = [...table.rows].slice(1);
+      const width = Math.max(0, ...[...table.rows].map(row => row.cells.length));
+      for (let column = 0; column < width; column++) {
+        const values = body.map(row => row.cells[column]?.textContent?.trim() ?? '').filter(Boolean);
+        const numeric = values.length > 0 && values.every(value => NUMBER.test(value));
+        for (const row of table.rows) row.cells[column]?.classList.toggle('numeric', numeric);
+      }
+    }
     // A short cell (a date, an ID, a figure) keeps to one line; the table scrolls instead.
     for (const cell of el.querySelectorAll<HTMLTableCellElement>('th, td')) {
       cell.classList.toggle('whitespace-nowrap', (cell.textContent?.trim().length ?? 0) <= SHORT_CELL);

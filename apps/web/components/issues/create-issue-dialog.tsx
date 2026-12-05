@@ -18,7 +18,7 @@ import {
   DraftText,
   NoWritableProject,
 } from '@components/issues/draft-fields';
-import { parkDraft, useIssueDraft, type IssueDraft } from '@components/issues/use-issue-draft';
+import { TITLE_INPUT_ID, parkDraft, useIssueDraft, type IssueDraft } from '@components/issues/use-issue-draft';
 import { issuePath } from '@lib/issue-path';
 import { cn } from '@lib/utils';
 import { PendingButton } from '@components/pending-button';
@@ -37,16 +37,9 @@ export function CreateIssueDialog({ open, onOpenChange, routeProject, parent = n
     routeProject,
     parent,
     onCreated: issue => {
-      toast.success(
-        <span>
-          Created <span className="font-mono text-xs">{issue.key}</span>.
-        </span>,
-        {
-          action: { label: 'Open', onClick: () => router.push(issuePath(issue)) },
-        },
-      );
+      toastCreated(issue, () => router.push(issuePath(issue)));
       if (!createMore) onOpenChange(false);
-      else requestAnimationFrame(() => document.getElementById('create-issue-title')?.focus());
+      else requestAnimationFrame(() => document.getElementById(TITLE_INPUT_ID)?.focus());
     },
   });
 
@@ -59,8 +52,17 @@ export function CreateIssueDialog({ open, onOpenChange, routeProject, parent = n
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-2xl" aria-describedby="create-issue-description">
-        <DialogHeader className="flex-row items-center gap-2 border-b py-3 pr-12 pl-4 text-left">
+      <DialogContent
+        // Anchored near the top, so a tag row, a field or an error grows the dialog downward and the header stays put.
+        className={cn(
+          'gap-0 p-0 sm:top-[10dvh] sm:max-h-[86dvh] sm:translate-y-0',
+          draft.noWritableProject ? 'sm:max-w-md' : 'sm:max-w-3xl',
+        )}
+        showCloseButton={!draft.noWritableProject}
+        aria-describedby="create-issue-description"
+      >
+        {/* py-4 centres the row on the close button's line. */}
+        <DialogHeader className="flex-row items-center gap-2 border-b py-4 pr-12 pl-4 text-left">
           {draft.noWritableProject ? null : (
             <>
               <DraftProjectPicker draft={draft} />
@@ -118,7 +120,7 @@ export function CreateIssueDialog({ open, onOpenChange, routeProject, parent = n
             }}
           >
             <DialogBody className="m-0 p-0" aria-busy={draft.pending}>
-              <div className="px-4 pt-3">
+              <div className="px-4 pt-4">
                 <DraftText draft={draft} />
               </div>
               {draft.project ? (
@@ -140,7 +142,16 @@ export function CreateIssueDialog({ open, onOpenChange, routeProject, parent = n
   );
 }
 
-function CreateMoreToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+export function toastCreated(issue: { key: string }, open: () => void) {
+  toast.success(
+    <span>
+      Created <span className="font-mono text-xs">{issue.key}</span>.
+    </span>,
+    { action: { label: 'Open', onClick: open } },
+  );
+}
+
+export function CreateMoreToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
     <button
       type="button"
@@ -156,32 +167,23 @@ function CreateMoreToggle({ on, onChange }: { on: boolean; onChange: (on: boolea
           )}
         />
       </span>
-      Create more
+      Create another
     </button>
   );
 }
 
-/** A disabled button cannot say why, so the wrapper carries the reason while the title is empty. */
 export function CreateButton({ draft, className }: { draft: IssueDraft; className?: string }) {
-  const untitled = draft.title.trim() === '' && !draft.pending;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={untitled ? 0 : undefined} className={cn('inline-flex rounded-md', className)}>
-          <PendingButton
-            type="submit"
-            className="gap-2"
-            disabled={!draft.canSubmit}
-            pending={draft.pending || draft.uploader.busy}
-            pendingLabel={draft.pending ? 'Creating…' : 'Uploading…'}
-            after={<ShortcutHint />}
-          >
-            Create issue
-          </PendingButton>
-        </span>
-      </TooltipTrigger>
-      {untitled ? <TooltipContent>Add a title to create the issue.</TooltipContent> : null}
-    </Tooltip>
+    <PendingButton
+      type="submit"
+      className={cn('gap-2', className)}
+      disabled={!draft.canSubmit}
+      pending={draft.pending || draft.uploader.busy}
+      pendingLabel={draft.pending ? 'Creating…' : 'Uploading…'}
+      after={<ShortcutHint />}
+    >
+      {draft.faulted ? 'Try again' : 'Create issue'}
+    </PendingButton>
   );
 }
 

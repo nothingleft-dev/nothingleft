@@ -8,12 +8,12 @@ suggestions — consistency is a large part of "simple and easy to use".
 **There are no user preferences for date or time format.** One standard,
 everywhere.
 
-| Case | Format | Example |
-|---|---|---|
-| Date | `D MMM YYYY` | `19 Sep 2026` |
-| Time | `h:mma` lowercase, no space | `8:48pm` |
-| Date + time | | `19 Sep 2026, 8:48pm` |
-| Tooltip | date + time + timezone | `19 Sep 2026, 8:48pm IST` |
+| Case        | Format                      | Example                   |
+| ----------- | --------------------------- | ------------------------- |
+| Date        | `D MMM YYYY`                | `19 Sep 2026`             |
+| Time        | `h:mma` lowercase, no space | `8:48pm`                  |
+| Date + time |                             | `19 Sep 2026, 8:48pm`     |
+| Tooltip     | date + time + timezone      | `19 Sep 2026, 8:48pm IST` |
 
 ### Relative vs absolute
 
@@ -57,7 +57,7 @@ the API, the MCP server, the query parser and the web app.
 Two fixed palettes, both token names, never free hex:
 
 - **Label colours** — 40 swatches, 8 families (`gray red orange yellow green teal blue
-  pink`) × 5 shades from pale (`1`) to deep (`5`), named `green-1` … `pink-5`. Used by
+pink`) × 5 shades from pale (`1`) to deep (`5`), named `green-1` … `pink-5`. Used by
   statuses, priorities, issue types and tags (tags decided 24 Sep 2026, 1d). The picker is the 8 × 5 grid of
   `a` swatches; a person picks a background and the text colour comes with it
   (decided 24 Sep 2026).
@@ -90,15 +90,15 @@ Every nullable field displays a specific label rather than a blank — its empty
 value. The same string is used by the UI and the
 MCP, so a human and an agent describe the field identically.
 
-| Field | Empty label |
-|---|---|
-| Assignee | `Unassigned` |
-| Due Date | `No due date` |
-| Start Date | `No start date` |
-| Estimation | `?` |
-| Spent time | `?` (owner, 25 Sep 2026: the same as Estimation) |
-| Story points | `?` (like Estimation: every empty estimate reads the same) |
-| Sprint | `Unscheduled` |
+| Field        | Empty label                                                          |
+| ------------ | -------------------------------------------------------------------- |
+| Assignee     | `Unassigned`                                                         |
+| Due Date     | `No due date`                                                        |
+| Start Date   | `No start date`                                                      |
+| Estimation   | `?`                                                                  |
+| Spent time   | `?` (owner, 25 Sep 2026: the same as Estimation)                     |
+| Story points | `?` (like Estimation: every empty estimate reads the same)           |
+| Sprint       | `Unscheduled`                                                        |
 | Custom field | per-field `empty_label`, defaulting to `No <field name>` (see below) |
 
 A custom field or work item attribute with no empty label of its own shows `No` plus its name
@@ -119,10 +119,10 @@ empty value and never a label; display is the client's concern.
 Layout follows the reference screenshots.
 
 **Header:** breadcrumb `Projects / <Project> / Issues / PROJ-123` with a
-copy-key button. The page opens on the title: nothing sits above it but the *Subtask of*
+copy-key button. The page opens on the title: nothing sits above it but the _Subtask of_
 line and, in an archived project, the archived notice. Who created the issue and who last
-changed it are the last two lines of the field rail (*Created Alex Lee · 12 Sep 2026*,
-*Updated Casey Kim · 6 hours ago*; *Updated* is left out while it only repeats the
+changed it are the last two lines of the field rail (_Created Alex Lee · 12 Sep 2026_,
+_Updated Casey Kim · 6 hours ago_; _Updated_ is left out while it only repeats the
 creation), because both events are also the first and last entries of Activity (24 Nov 2026).
 
 **Title row:** title, then one group of actions on its first line — attach files, star
@@ -130,45 +130,47 @@ creation), because both events are also the first and last entries of Activity (
 (create subtask, set parent, copy link, watch, delete). Nothing in the row edits the
 description, and nothing in it repeats a control that sits where its content is: tags are
 added from the `+` after the chips, links from the Links section (24 Nov 2026). A reader who
-cannot edit sees a *View only* chip at the head of that group, with who can give edit access
+cannot edit sees a _View only_ chip at the head of that group, with who can give edit access
 in its tooltip. For someone who may edit it, the title wears the
-sidebar's standing cue — a dotted rule under the text, darker on hover, with *Click to
-rename* in a tooltip. A title past 70 characters steps down to 22 px and breaks after `_`
-and `/` before it breaks inside a word; past six lines it is cut with *Show full title*. A
+sidebar's standing cue — a dotted rule under the text, darker on hover, with _Click to
+rename_ in a tooltip. A title past 70 characters steps down to 22 px and breaks after `_`
+and `/` before it breaks inside a word; past six lines it is cut with _Show full title_. A
 title of three lines or more trades the rule for one small pencil after its last word: a
 dotted line under every line of a long title is noise (owner, 24 Nov 2026).
 
-**Description:** its own *Description* heading with *Edit* (`e`) at the right end of the
+**Description:** its own _Description_ heading with _Edit_ (`e`) at the right end of the
 row, so the pencil that edits the description sits on the description. The text itself is
 never click-to-edit: people select and copy from it. Its prose (paragraphs, lists, quotes,
 headings) keeps a reading measure of 76 characters while code blocks, tables and images use
-the whole column; the editor wraps the same way (owner, 24 Nov 2026). With no description an editor sees
-*Add a description* in its place, and a reader nothing. The description editor spans the
+the whole column; the editor wraps the same way (owner, 24 Nov 2026). In a table, a cell of up to
+40 characters keeps to one line, a longer one holds 32 to 60, a column of figures aligns right, and
+a table wider than the column scrolls with its cut edge faded. With no description an editor sees
+_Add a description_ in its place, and a reader nothing. The description editor spans the
 whole main column with a 320 px minimum text area (owner, 25 Sep 2026).
 
-**Parent:** a *Subtask of* line above the title — type badge, key (struck through when
-resolved) and title — with change and remove on hover. The overflow menu offers *Set
-parent* (or *Change parent*) and *Create subtask*; the picker lists only issues in the
-same project. *Create subtask* opens the create dialog with the parent filled in, shown
-as a removable *Subtask of PROJ-12* chip (decided 24 Sep 2026, 1d).
+**Parent:** a _Subtask of_ line above the title — type badge, key (struck through when
+resolved) and title — with change and remove on hover. The overflow menu offers _Set
+parent_ (or _Change parent_) and _Create subtask_; the picker lists only issues in the
+same project. _Create subtask_ opens the create dialog with the parent filled in, shown
+as a removable _Subtask of PROJ-12_ chip (decided 24 Sep 2026, 1d).
 
 **Tags:** rendered as chips directly beneath the title, each with an inline
 `×` to remove and a trailing `+` to add. Not buried in the sidebar — tags are
 scanned, so they belong where the eye already is. The `+` (and the tag icon in the
 title row) opens a searchable picker of the organisation's tags; selecting one toggles
-it. A name that matches no tag offers *Create*, which asks for its colour from the same
+it. A name that matches no tag offers _Create_, which asks for its colour from the same
 8 × 5 label grid statuses and types use before creating it (owner, 24 Sep 2026; the 40
 label colours replaced the 14 hues for tags the same day). The chip's `×` appears on hover or
 focus, only for people who may remove it. The row is one line: the chips that fit, each at
 most 160 px wide with its full name in the tooltip, then `+N` for the rest, which opens them
-all in place (*Show fewer* closes them again). A chip wears its tag's colour at part strength
+all in place (_Show fewer_ closes them again). A chip wears its tag's colour at part strength
 with the page's ink (DESIGN-SYSTEM.md § Tag), so the colour a person picked is the chip's hue,
 not its loudness.
 
 **Links section:** tabbed by link type with counts — `Relates to 1`,
 `Subtasks 3` — and an `Add links` action. A tab names the rows under it, so `parent for`
 reads `Subtasks`; everywhere a link is named as a relation (the Add links dialog, search,
-history, the MCP) it keeps its own name. The parent has no tab: it is the *Subtask of* line
+history, the MCP) it keeps its own name. The parent has no tab: it is the _Subtask of_ line
 above the title, and listing it again under Links said the same thing twice. Each linked issue shows its star,
 a coloured type badge, its key, and its title. **Keys of resolved issues
 render struck through**, so a list of subtasks communicates progress at a
@@ -177,35 +179,35 @@ row's `×` (hover, editors only) removes that link without asking, since it is
 one click to add back. `Add links` is a dialog: the link name as a choice with a
 one-line meaning under it, then any number of issues found by key or title; each result has a tick box, a picked issue stays ticked in the list, and picking it again unpicks it; a
 refusal (a `depends on` cycle, a second parent) is shown inside the dialog and
-nothing is linked. With no links, the section is its heading row alone — *Links · No linked
-issues* (*No other linked issues* on a subtask), with `Create subtask` and `Add links` at its right end; a
+nothing is linked. With no links, the section is its heading row alone — _Links · No linked
+issues_ (_No other linked issues_ on a subtask), with `Create subtask` and `Add links` at its right end; a
 reader who cannot edit sees no section at all.
 
-**Attachments section:** count, plus a *Hidden files N* note for attachments
+**Attachments section:** count, plus a _Hidden files N_ note for attachments
 already shown inline in the description or comments, with a toggle to reveal
 them. `Attach files` action. As built in 1f (owner decisions, 25 Sep 2026):
 
 - **The header** reads `Attachments N · Hidden files M  Show`: N counts the files
   listed, M the ones hidden because the description or a live comment already shows
-  them (the API's `inline`); *Show* / *Hide* toggles them into the list. There is
+  them (the API's `inline`); _Show_ / _Hide_ toggles them into the list. There is
   no overflow menu — nothing needs it yet.
-- At 100 % of the storage quota *Attach files* and the editor's attach tool are disabled, with the
+- At 100 % of the storage quota _Attach files_ and the editor's attach tool are disabled, with the
   reason in their tooltip.
-- **No files, no section**, for everyone. *Attach files* is then the paperclip among the
+- **No files, no section**, for everyone. _Attach files_ is then the paperclip among the
   title-row actions, which is always there for someone who may upload.
   The section appears as soon as an upload starts, so its progress has somewhere to show.
 - **Tiles.** Images (PNG, JPEG, GIF, WebP, AVIF) as thumbnails on a grid that fills the column (about 170–220 px wide) with name and size
   under them; every other file, SVG included, as a download tile — a neutral type square
   (`PDF`, `CSV`), the name and the size. A PDF opens in a new tab; the rest download. The
-  tooltip says who attached it, where (*on a comment*, *on spent time*) and when.
+  tooltip says who attached it, where (_on a comment_, _on spent time_) and when.
 - **Clicking an image** — a thumbnail or an image in rendered markdown — opens a
   full-screen lightbox on the dark panel surface, the same in both themes (owner, 25 Sep
-  2026): name, size, dimensions and *N of M* top left; zoom
+  2026): name, size, dimensions and _N of M_ top left; zoom
   `−` / fit % / `+` top centre (`+`, `−`, `0` on the keyboard; fit never enlarges a small
   image); close top right (`Esc`); `‹` `›` and `←` `→` through every image on the issue;
-  a thumbnail strip along the bottom; *Copy link* and *Open in new tab* bottom left;
+  a thumbnail strip along the bottom; _Copy link_ and _Open in new tab_ bottom left;
   delete bottom right for whoever may, confirmed as below. The image is a plain `<img>`
-  and the thumbnail a real link, so right-click → *Open in new tab* and ⌘-click still
+  and the thumbnail a real link, so right-click → _Open in new tab_ and ⌘-click still
   work.
 - **Delete** is a `×` on the tile's corner, on hover or focus, only where `me.can_delete`
   says so (own files for a Contributor, anyone's from Project Admin; never an Observer).
@@ -218,7 +220,7 @@ them. `Attach files` action. As built in 1f (owner decisions, 25 Sep 2026):
   files; connect your own R2 or S3 bucket) and links organisation settings. They show in
   organisation settings too, and nowhere else — not above every editor. An upload refused
   at 100% says so in the upload's own row.
-- **Observers** see the tiles, open and download, and nothing else: no *Attach files*, no
+- **Observers** see the tiles, open and download, and nothing else: no _Attach files_, no
   drop target, no `×`.
 
 **Activity:** tabs for All / Comments / Spent time / History, all reading
@@ -226,7 +228,7 @@ them. `Attach files` action. As built in 1f (owner decisions, 25 Sep 2026):
 themselves (`GET …/work-items?include=subtasks`), as Comments lists the comments. The
 Spent time tab carries its total in the tab (`Spent time 1d 15m`) and above the rows
 (`Total 1d 15m of 2d estimated · 5 records`), then one row per record in date order:
-author, date, the subtask's key when the record is on a subtask, *logged by* when
+author, date, the subtask's key when the record is on a subtask, _logged by_ when
 someone else recorded it, the note, the work type's letter and the duration. Its rows
 add up to the total because they include the subtasks' (owner, 25 Sep 2026). Edit and
 Delete sit in the row's menu on hover for whoever may use them; Delete asks first, since
@@ -235,11 +237,11 @@ a record does not come back. History shows `Spent time: added 2h Development · 
 `Status: Open → In Progress`; links, tags and the parent in the same form —
 `Links: added depends on PROJ-3`, `Tags: removed billing`, `Parent: None → PROJ-1`.
 Comments carries its count and reads `GET …/comments`; All shows each comment where
-it was written, with no separate *edited a comment* line (the comment's own *edited*
+it was written, with no separate _edited a comment_ line (the comment's own _edited_
 marker says it, with the time in its tooltip); History leaves every comment kind out.
 A comment's menu (Edit, Delete) appears on hover for those who may use it; Delete asks
 first — the comment disappears for everyone and cannot be restored — and the history
-then keeps only *deleted a comment*.
+then keeps only _deleted a comment_.
 
 Entries are **grouped by `change_group_id`**, so several changes made in one
 save read as one entry rather than a stream of one-liners:
@@ -263,12 +265,12 @@ line, or none. See [data-model.md](./data-model.md).
 
 **Fields** (2 Nov 2026): Status, Priority, Type, Assignee, Sprint and Due Date in a strip under
 the title; Project, Start date, Story points, Estimation, Spent time (with a `+` to log time),
-then any custom fields under a *Custom fields* heading, Development, Watchers and the two
+then any custom fields under a _Custom fields_ heading, Development, Watchers and the two
 provenance lines in the sidebar beside the issue (DESIGN-SYSTEM.md § Issue page). The strip
 reads as two groups, what the work is and who has it until when, parted by its one inner
-hairline; the due date picker names the start date (*Starts 21 Nov 2026*) and the start date
+hairline; the due date picker names the start date (_Starts 21 Nov 2026_) and the start date
 picker the due date, so the pair is seen together where either is changed. A due date that is
-today or overdue says so in its label (*Due today*; *Overdue*, in the danger colour with its
+today or overdue says so in its label (_Due today_; _Overdue_, in the danger colour with its
 date), so the date stays one line. Several assignees show the first person's avatar and first name, then
 `+N` for the others, with every name in the tooltip (owner, 24 Nov 2026). Watchers opens
 the list of people; it wears a chevron, not the edit cue, because nothing there is edited.
@@ -277,7 +279,7 @@ The vote count lives on the vote button only. As built in 1e (25 Sep 2026): Spen
 the danger colour — the one place the field wears colour. With no estimate it shows the
 spent time alone; with nothing logged, `?`, as Estimation does. The value is the rollup, so an
 epic's includes its subtasks'. When the project's time tracking is off, Estimation and
-Spent time leave the sidebar, the Spent time tab and the composer's *Add spent time*
+Spent time leave the sidebar, the Spent time tab and the composer's _Add spent time_
 disappear, and the create form drops its Estimation chip; nothing logged is lost. Every field is inline-editable without opening a dialog.
 Assignees show avatars; in the sidebar Priority and Type show their coloured letter badge
 alongside the name, and in the key-field strip a dot before it, as a board card does (owner, 24 Nov 2026). Tags are not in the sidebar — they sit under the title.
@@ -286,14 +288,14 @@ Empty values render as their configured label in the same muted style as a
 real value, never as a blank: `No due date`, `Unassigned`, `?` for an
 unset duration.
 
-**Deleting an issue** asks first — *Delete PP-123?*, quoting the title and stating that it
+**Deleting an issue** asks first — _Delete PP-123?_, quoting the title and stating that it
 will be removed from the project for everyone and that a Project Admin can restore it for 14
 days — and then goes at once,
-with a toast offering *Undo*. Revised 24 Sep 2026 at the owner's request: a deletion is
+with a toast offering _Undo_. Revised 24 Sep 2026 at the owner's request: a deletion is
 still reversible, but it is the one action on the page that removes something other people
 are looking at, so it is confirmed like every other action that affects other people
-(design § 9). Project Admins find everything still restorable, with its *restorable until*
-time, under project settings → *Deleted issues*. Archiving a project is confirmed the same
+(design § 9). Project Admins find everything still restorable, with its _restorable until_
+time, under project settings → _Deleted issues_. Archiving a project is confirmed the same
 way, wherever it is offered.
 
 **Archived projects** show a one-line notice above the title; every field is
@@ -304,33 +306,47 @@ Description, Links, Attachments and Activity.
 
 ## Create-issue dialog
 
-Opened with `c` or *Create issue* in the top bar (decided 24 Sep 2026):
+Opened with `c` or _Create issue_ in the top bar (decided 24 Sep 2026):
 
-- Project chip in the header. Preselected: the project the current page is about, else
+- Project chip in the header, with a chevron. Preselected: the project the current page is about, else
   the last project the viewer created into, else their first writable project.
-- Title, with its quick actions on the right of the same line, then the description in
-  the markdown editor (§ Comment editor); the title's underline and the editor share one
-  width. The tag action opens the tag picker and the chosen tags sit under the title as
-  chips; a new tag is created with the issue, in the colour picked for it.
-- On the full page only, a link action beside the tag action opens an *Add links*
+- Title, then a tag row that is always there, then the description in the markdown editor
+  (§ Comment editor); the title's underline and the editor share one width. The tag row
+  starts as a dashed _+ Add tag_ chip, as on the issue page, so the first tag fills the row
+  rather than pushing the form down (owner, 5 Dec 2026); a new tag is created with the issue,
+  in the colour picked for it.
+- On the full page only, a link action on the right of the title line opens an _Add links_
   section under the description — a link name and any number of issues, each shown as
   a row until the issue is created. The quick dialog leaves links to the issue page
   (owner, 24 Sep 2026). Tags and links are sent with the create request, so a refused
   link creates nothing.
-- Compact chips in two fixed rows — Type, Priority, Status, Assignees; then Estimation, Start
-  date, Due date, Sprint, Story points — and the type's custom fields under a *Custom fields*
-  label. Each shows the project default or its field name until changed; a field with nothing
-  set is a dashed chip with `+`. Sprint defaults to the project's running sprint (owner, 3 Nov 2026), so new work
-  lands on the board; choosing *Unscheduled* sends it to the backlog instead. With no sprint
+- Compact chips in two fixed rows, in the issue page's order — Status, Priority, Type,
+  Assignees; then Sprint, Start date, Due date, Estimation, Story points. Priority and Type wear
+  the issue strip's dots (a priority at or below the project default is a grey dot); several
+  assignees read as one avatar, a first name and `+N`. The type's required custom fields follow
+  under _Required for Bug_ (the type's name), each with `*`; the optional ones under _Custom
+  fields_, where only filled ones show as chips and the rest wait in one `+N more` menu (`+N
+optional fields` while none is filled); picking one adds its chip and opens it. Each chip shows
+  the project default or its field name until changed; a field with nothing set is a dashed chip
+  with `+`, and a filled one is solid. Filled date chips keep their full label (_Start date 3 Nov
+  2026_). Sprint defaults to the project's running sprint (owner, 3 Nov 2026), so new work
+  lands on the board; choosing _Unscheduled_ sends it to the backlog instead. With no sprint
   running it starts unscheduled. The API keeps no default: a create without `sprint` stays
   unscheduled.
 - An expand button opens the same draft at `/new-issue`, a full page with the text on
-  the left and the issue page's field column on the right. Below 1100 px Cancel and Create
-  issue stay pinned to the bottom of the window.
-- Create issue stays disabled until the title has text, and says so in its tooltip. A create
-  that fails on our side says so above the footer and keeps the draft; the button is the retry.
-- `⌘/Ctrl + Enter` creates. A toast names the new key with an *Open* action; *Create
-  more* keeps the dialog open for the next one.
+  the left, the issue page's field column on the right and the same _Create another_ switch.
+  Its first line reads like the dialog's header (_Project / New issue_); the title field is the
+  page's heading, at the issue page's title size. The dialog itself is anchored near the top of
+  the window, so whatever it gains grows downward. Below 1100 px Cancel and Create issue stay pinned to the bottom of the window.
+- Create issue is never disabled for a missing title: pressing it with none focuses the title
+  and says _Add a title to create the issue._ under it. A required field left empty is named
+  under the _Required_ row, with the alert icon, and focus moves to the first one. A create that
+  fails on our side says so above the footer and keeps the draft; the button then reads _Try
+  again_.
+- `⌘/Ctrl + Enter` creates. A toast names the new key with an _Open_ action; _Create
+  another_ keeps the dialog open for the next one.
+- Someone who may not create an issue in any project gets a narrow dialog that says so and
+  names who can change it, with one _Close_.
 
 ## Project value lists
 
@@ -338,7 +354,7 @@ Statuses, priorities, types and work types share one list. Archived values go la
 handle, dimmed, with the Archived chip in the chip column; every value row's actions are in its ⋯ menu;
 lists with more than one column carry a header row. Drag the grip or press
 `Alt + ↑/↓` to reorder, click the name to rename, click the badge for colour and
-letter, and the row menu for *Make default*, *Archive* and *Delete*. Deleting a value
+letter, and the row menu for _Make default_, _Archive_ and _Delete_. Deleting a value
 issues still use asks where to move them, offering only the values that can receive
 them. Renaming a value to a name already in use keeps the editor open with the reason under
 it. Anyone who cannot change the lists sees the values and one line saying why, never
@@ -354,7 +370,7 @@ text colour, quote, inline code, link, bullet list, numbered list, task list,
 code block, table, image. As built in 1d (owner, 24 Sep 2026): **text colour is left
 out** until markdown has a syntax for it;
 inside a table the table button becomes a menu to add or delete rows and columns. As built
-in 1f (owner, 25 Sep 2026): the image button is a paperclip, *Insert image or file*, and
+in 1f (owner, 25 Sep 2026): the image button is a paperclip, _Insert image or file_, and
 takes any file — the composer has no other picker. It is disabled, saying why, when the
 server has no file storage (`Organization.storage.configured` false, or a presign answered
 `storage.not_configured`). In Markdown mode the same buttons edit
@@ -381,18 +397,18 @@ follows issue visibility.
   Visual lands where the file fell; everything else at the caret. A paste that carries
   text as well as a picture (cells copied from a spreadsheet) pastes the text.
 - **The text holds a placeholder while the file travels**: an image shows at once, dimmed,
-  from the local file; any other file as the link *Uploading report.pdf…*. In Markdown
+  from the local file; any other file as the link _Uploading report.pdf…_. In Markdown
   mode that is `![Uploading name…](…)`. When the upload finishes the placeholder becomes
   `![name](url)` for an image the browser can show, `[name](url)` for anything else — the
   permanent URL, never a presigned one.
-- **Progress and cancel** sit in a tray under the text, one row per file: *Preparing…*
-  (hashing), `96 KB of 250 KB · 38%`, *Finishing…*, and a `×` that cancels (the pending
+- **Progress and cancel** sit in a tray under the text, one row per file: _Preparing…_
+  (hashing), `96 KB of 250 KB · 38%`, _Finishing…_, and a `×` that cancels (the pending
   upload is deleted, its placeholder removed). A refused file stays in the tray with the
   reason and, where trying again can help (storage lost the bytes, the connection dropped),
-  *Retry*; its placeholder leaves the text.
+  _Retry_; its placeholder leaves the text.
 - **Too large** (over 100 MB) is refused before anything is sent, in the same words the
   API uses.
-- **Saving waits for uploads.** The save button reads *Uploading…* and is disabled until
+- **Saving waits for uploads.** The save button reads _Uploading…_ and is disabled until
   every file has finished, so no placeholder is ever stored.
 - **Where a file attaches.** The description of an existing issue, a comment being edited
   and a time entry being edited attach at once, to the issue, comment or work item — and
@@ -436,7 +452,7 @@ Matching the reference screenshot:
 - `+ Add another record` for several entries at once
 - **Type** dropdown — Development, Documentation, Implementation,
   Investigation, Testing
-- Markdown note: *"Describe what you did during this time"*
+- Markdown note: _"Describe what you did during this time"_
 
 Date-range mode expands to one record per working day.
 
@@ -446,12 +462,12 @@ As built in 1e (owner decisions, 25 Sep 2026):
   `GET /v1/projects/{key}/work-authors` (Contributors and above — never Observers);
   everyone else sees their own name, not a control.
 - **Single dates | Date ranges** is the segmented control. Each record is a row: the
-  date (or the range, picked first day then last on one month grid, with *N working
-  days* beside it) and the time — `Spent time`, or `Per day` in range mode, because a
+  date (or the range, picked first day then last on one month grid, with _N working
+  days_ beside it) and the time — `Spent time`, or `Per day` in range mode, because a
   range's duration is written on every working day. `×` removes a row once there are
-  two; *Add another record* (up to 20) adds one, and below it the dialog counts the
+  two; _Add another record_ (up to 20) adds one, and below it the dialog counts the
   records it will write and their total (`7 records · 1d 5h in total`).
-- **Type** starts at the project's default work type; *No type* is the last choice.
+- **Type** starts at the project's default work type; _No type_ is the last choice.
 - Validation is ours, on Save and then live: a missing date, a range with no working
   day or over 62 days, and a duration that is not `1w 1d 1h 1m` each put a red border on
   the field and one line under its row. An error from the API lands on the row or field
@@ -460,18 +476,18 @@ As built in 1e (owner decisions, 25 Sep 2026):
   now with the paperclip — fits on one line; files in a new record's note are drafts,
   claimed by the first record written.
 - `⌘/Ctrl + Enter` saves from anywhere in the dialog. Editing a record opens the same
-  dialog titled *Edit spent time*: one row, no range mode, no *Add another record*.
+  dialog titled _Edit spent time_: one row, no range mode, no _Add another record_.
 
 ## Board
 
 - Header: sprint selector, date range, `Start sprint` / `Finish sprint`
-- **Status distribution strip** with hover detail (*"58 cards in status
-  Open"*), recomputed against the active filter
+- **Status distribution strip** with hover detail (_"58 cards in status
+  Open"_), recomputed against the active filter
 - Days-left countdown
 - Column headers with live counts that **respect the current filter**, not the
   raw total
 - Collapsible columns, optional WIP limits
-- Swimlanes, including an *Uncategorized Cards* lane
+- Swimlanes, including an _Uncategorized Cards_ lane
 - Cards: a coloured left edge for the urgent end of the priority scale, key, title, assignee avatars,
   priority and type dots, due date, subtask progress (`1/3`), inline `+` to
   create in that column
@@ -540,7 +556,7 @@ Built in Phase 3 (26 Sep 2026). Decisions taken there:
 - **The sprint row is three two-line groups**: the sprint (picker, dates over days left), where
   the cards are (the strip over its legend, which opens with what it counts: _By status_, _By
   priority_, _By type_), and what is finished, right-aligned (`4 of 15 issues resolved` over `8 of
-  37 points resolved`, the finished figure in ink). Card counts and points never read as one figure
+37 points resolved`, the finished figure in ink). Card counts and points never read as one figure
   in two units.
 - **The sprint picker** lists _All open issues_, the active sprint and the planned ones; finished
   sprints, newest first, wait behind one row (_Show 7 finished sprints_) unless one of them is on
@@ -632,15 +648,15 @@ every chart:
 - **Every chart has its table**, with the same numbers, and every label, count, bar, slice and
   cell opens the issue list for exactly what it counts.
 - **Never an empty axis.** An empty report shows the API's sentence and a button per filter to
-  widen it; a period widens to *This month* or *This year*.
+  widen it; a period widens to _This month_ or _This year_.
 - **Blank, not `--`, in a grid** (matrix and timesheet cells with nothing in them). `--` stays
   for a missing value in a table column: a Time report's estimate by person.
-- **Matrix cells** are *Shade* (grey steps, ink text at ≥ 4.5:1) or *Length* (a hairline bar
+- **Matrix cells** are _Shade_ (grey steps, ink text at ≥ 4.5:1) or _Length_ (a hairline bar
   under the count), the viewer's choice; **Gantt bars** are neutral with the status category on
   their left edge, red at the end when overdue.
 - Display choices sit at the right of the picker row as small segmented toggles as tall as the
-  pickers beside them (*Bar | Pie*,
-  *Table | Stacked*, *Shade | Length*, *Days | Weeks*, *Story points | Issues | Remaining estimate*); parameters are `Label Value ▾` pickers.
+  pickers beside them (_Bar | Pie_,
+  _Table | Stacked_, _Shade | Length_, _Days | Weeks_, _Story points | Issues | Remaining estimate_); parameters are `Label Value ▾` pickers.
   The chosen option is filled (`--bg-active`, ink text); keyboard focus is the ring, so the two
   never look alike.
 - A bar table's name column takes its own width up to 320 px, so bars start after the longest
@@ -690,63 +706,63 @@ As built in 6a (web half, 27 Sep 2026; the owner's choices marked):
   title (medium while anything is unread, secondary once read), with the actor's avatar or a
   system mark under the key and the newest summary on the second line · a count-chip column ·
   place · time · tick. On a phone the key column goes and the key starts the second line. Right: the project — prefixed with the organisation only for someone in more
-  than one — and the relative time with its absolute tooltip. The chip expands the entry in place to its lines (avatar, or a calendar mark for *Due tomorrow* / *Overdue*, which have no
-  actor; the overdue mark is `--danger-fg`); an open entry's second line reads *N notifications,
-  M unread* and its own dot clears. *Show N more* (the count not yet shown) pages the rest through
-  the subject's own list; Load more adds three skeleton entries while it loads. A former member keeps the *Former member* chip after the sentence.
+  than one — and the relative time with its absolute tooltip. The chip expands the entry in place to its lines (avatar, or a calendar mark for _Due tomorrow_ / _Overdue_, which have no
+  actor; the overdue mark is `--danger-fg`); an open entry's second line reads _N notifications,
+  M unread_ and its own dot clears. _Show N more_ (the count not yet shown) pages the rest through
+  the subject's own list; Load more adds three skeleton entries while it loads. A former member keeps the _Former member_ chip after the sentence.
 - **Opening marks read** (owner): clicking a line marks that notification read; clicking the
   entry's title marks the whole entry. A tick at the row's end (muted until hovered) does the same without leaving. An entry from another organisation switches the session there first.
-- **Filters** are the report pickers: *Kind* (several; the kinds as people say them, grouped
+- **Filters** are the report pickers: _Kind_ (several; the kinds as people say them, grouped
   by area, with sprints and articles one choice each and reactions left out until something
-  produces them), *Project* (grouped by organisation), *Organisation* (only for someone in more
-  than one) and *Show* all or unread only. The URL holds them (`?kind=mentioned,sprint&org=
-  &project=&unread=1`). With a kind, project or organisation chosen the button reads *Mark
-  matching read*, at the same width, and marks only that. An empty inbox shows no filters and no
-  *Mark all read*; the header reads *N unread across M organisations* when the inbox spans several.
+  produces them), _Project_ (grouped by organisation), _Organisation_ (only for someone in more
+  than one) and _Show_ all or unread only. The URL holds them (`?kind=mentioned,sprint&org=
+&project=&unread=1`). With a kind, project or organisation chosen the button reads _Mark
+  matching read_, at the same width, and marks only that. An empty inbox shows no filters and no
+  _Mark all read_; the header reads _N unread across M organisations_ when the inbox spans several.
 - **States**: skeleton rows; an empty inbox that says what arrives here and links to Settings →
-  Notifications; a filter with no result naming it (*No notifications for mentions in Partner
-  Portal.*) with a button per filter to drop it; *Nothing unread* under the unread filter; the
-  header count reads *N of M unread* under a filter; an inline error with *Try again*. Filters run
-  Organisation, Project, Kind, Show, each reading *All* by default.
-- **Dashboard**: My work's rail shows the newest five entries with *Mark all read* (owner).
+  Notifications; a filter with no result naming it (_No notifications for mentions in Partner
+  Portal._) with a button per filter to drop it; _Nothing unread_ under the unread filter; the
+  header count reads _N of M unread_ under a filter; an inline error with _Try again_. Filters run
+  Organisation, Project, Kind, Show, each reading _All_ by default.
+- **Dashboard**: My work's rail shows the newest five entries with _Mark all read_ (owner).
 - **No `g` shortcut for the inbox** (owner, 27 Sep 2026).
 
 ### Notification settings
 
-`/settings?tab=notifications`. An *Email* section first: in-app is always on, email is off until
+`/settings?tab=notifications`. An _Email_ section first: in-app is always on, email is off until
 chosen, choices apply in every organisation, digests arrive at 9am in the profile's time zone
 (named, with a link to change it) — weekly on Mondays — and only when something unread is
-waiting; *Turn every email off* under that note, with *Undo* in the toast. Then Issues, Comments,
+waiting; _Turn every email off_ under that note, with _Undo_ in the toast. Then Issues, Comments,
 Agile and Knowledge base from each preference's `area`, one row per kind: its name, when you hear
-it, and a picker of Off / Instant / Daily digest / Weekly digest. *Mentioned* carries a neutral
-outlined *Most commonly enabled* chip; *Reactions* reads *In-app only* instead of a picker.
+it, and a picker of Off / Instant / Daily digest / Weekly digest. _Mentioned_ carries a neutral
+outlined _Most commonly enabled_ chip; _Reactions_ reads _In-app only_ instead of a picker.
 Every change saves at once.
 
 ### Unsubscribe page
 
 `/unsubscribe?token=`, in the `(auth)` split. It reads the preview and says what the link turns
-off (*email about mentions and comments*, or *your daily digest*), and changes nothing until
-*Turn these emails off* is pressed. Done says what went off and that nothing else changed, with
-*Open Settings → Notifications*. A missing or bad token says the link does not work and points
+off (_email about mentions and comments_, or _your daily digest_), and changes nothing until
+_Turn these emails off_ is pressed. Done says what went off and that nothing else changed, with
+_Open Settings → Notifications_. A missing or bad token says the link does not work and points
 at the same settings.
 
 ## Keyboard
 
-| Key | Action |
-|---|---|
-| `/` | Focus search |
-| `c` | Create issue |
-| `g` then `i` / `b` / `r` | Go to issues / board / reports |
-| `g` then `d` / `p` / `m` | Go to home / projects / my issues |
-| `Tab` | Complete first search suggestion |
-| `e` | Edit description |
-| `a` | Assign |
-| `s` | Change status |
-| `⌘/Ctrl + Enter` | Submit comment |
-| `?` | Shortcut reference |
-| `[` | Collapse or expand the sidebar |
-| `Esc` | Clear the list selection |
-| `Alt + ↑/↓/→/←` | Move the focused article in the knowledge base tree (3.5) |
+| Key                      | Action                                                    |
+| ------------------------ | --------------------------------------------------------- |
+| `/`                      | Focus search                                              |
+| `c`                      | Create issue                                              |
+| `g` then `i` / `b` / `r` | Go to issues / board / reports                            |
+| `g` then `d` / `p` / `m` | Go to home / projects / my issues                         |
+| `Tab`                    | Complete first search suggestion                          |
+| `e`                      | Edit description                                          |
+| `a`                      | Assign                                                    |
+| `s`                      | Change status                                             |
+| `⌘/Ctrl + Enter`         | Submit comment                                            |
+| `?`                      | Shortcut reference                                        |
+| `[`                      | Collapse or expand the sidebar                            |
+| `Esc`                    | Clear the list selection                                  |
+| `Alt + ↑/↓/→/←`          | Move the focused article in the knowledge base tree (3.5) |
 
 Decided 25 Sep 2026, 1g. `?` opens the reference as a dialog over the current page;
 `/shortcuts` renders the same table, from the one list in `apps/web/lib/shortcuts.ts`.

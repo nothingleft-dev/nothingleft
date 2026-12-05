@@ -593,10 +593,11 @@ the pieces fit:
 - **The create dialog** is mounted by `CreateIssueProvider` in the shell, opened by `c` or
   the top-bar button. Its project is the one the current route names, else the last one
   created into (`localStorage`, a per-viewer convenience), else the first writable one.
-  The field row is compact chips (Type, Priority, Status, Assignees, Estimation, Start,
-  Due) showing the project defaults until changed. An `Idempotency-Key` is kept per
+  The field row is compact chips in the issue page's order (Status, Priority, Type,
+  Assignees, Sprint, Start, Due, Estimation, Story points) showing the project defaults
+  until changed. An `Idempotency-Key` is kept per
   request body, so retrying the same body reuses it and editing the form mints a new
-  one. After creating: a toast with _Open_, and _Create more_ keeps the dialog open.
+  one. After creating: a toast with _Open_, and _Create another_ keeps the dialog open.
   The expand button parks the draft in memory (`parkDraft`) and navigates to
   `/new-issue`, which takes it back; both render from `use-issue-draft.ts`. The draft
   also holds tags (a new one marked `isNew`, sent as `{ name, color }`) and, on the full
