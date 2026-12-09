@@ -129,7 +129,7 @@ argument, is the [tool reference](./mcp-tools.md).
 | --- | --- |
 | Finding your way | `whoami`, `list_orgs`, `get_org`, `list_projects`, `get_project`, `describe_project_schema` |
 | Searching | `search` (issues and articles in two groups, like the search box), `search_issues` (the same query language as the search bar), `suggest_query` |
-| Issues | `get_issue`, `get_issue_description`, `create_issue`, `update_issue`, `bulk_update_issues`, `delete_issue`, `restore_issue`, `get_issue_activity` |
+| Issues | `get_issue`, `get_issue_description`, `create_issue`, `update_issue`, `bulk_update_issues`, `delete_issue`, `restore_issue`, `bulk_delete_issues`, `bulk_restore_issues`, `get_issue_activity` |
 | Custom fields | `list_custom_fields`, `create_custom_field`, `update_custom_field`, `delete_custom_field`, `set_field_values`; values are also `custom_fields` on `create_issue`, `update_issue` and `bulk_update_issues` |
 | Links | `link_issues`, `unlink_issues` |
 | Knowledge base | `list_articles`, `get_article`, `search_articles`, `create_article`, `update_article`, `delete_article`, `restore_article` |

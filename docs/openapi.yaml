@@ -4259,8 +4259,10 @@ paths:
       description: |
         Contributor and up in each issue's project. The same field semantics as `PATCH
         /v1/issues/{key}` (title and description excluded), plus `add_assignees` and
-        `remove_assignees` applied on top of each issue's current set. Each issue is saved in
-        its own transaction and recorded in its history like a single edit, so one refusal
+        `remove_assignees` applied on top of each issue's current set, and `add_tags` /
+        `remove_tags` as `POST /v1/issues/{key}/tags` and `DELETE /v1/issues/{key}/tags/{tag}`
+        would apply them (removing a tag the issue does not carry is not an error). Each
+        issue is recorded in its history like a single edit, so one refusal
         never undoes the others: every key gets a result, `failed` ones with the error a
         single PATCH would have answered. A key listed twice refuses the whole request.
       tags: [issues]
@@ -4293,6 +4295,8 @@ paths:
                     sprint: { type: [string, 'null'], description: "A sprint's name or slug; `null` is the backlog." }
                     parent: { type: [string, 'null'], example: PMS-12, description: 'Parent issue key, same project. Depth at most 3 (Epic → Task → Subtask), no cycles. Needs the set-parent capability. `null` clears.' }
                     custom_fields: { $ref: '#/components/schemas/CustomFieldsInput' }
+                    add_tags: { $ref: '#/components/schemas/TagInputs' }
+                    remove_tags: { type: array, minItems: 1, maxItems: 50, items: { type: string }, description: Tag names or slugs. }
       responses:
         '200':
           description: One result per issue, in request order.
@@ -4305,6 +4309,71 @@ paths:
                       data: { type: array, items: { $ref: '#/components/schemas/BulkUpdateResult' } }
         '400':
           description: '`issue.bulk_duplicate`, or validation (more than 500 issues, no change).'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/issues/bulk-delete:
+    post:
+      summary: Delete up to 500 issues at once
+      description: |
+        Project Admin and up in each issue's project, checked per issue. Each issue is deleted as
+        `DELETE /v1/issues/{key}` would, so it can be restored for 14 days. One refusal never
+        undoes the others: every key gets a result, `unchanged` when it was already deleted,
+        `failed` with the error a single delete would have answered. A key listed twice refuses
+        the whole request.
+      tags: [issues]
+      parameters:
+        - $ref: '#/components/parameters/XOrganization'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkIssues' }
+      responses:
+        '200':
+          description: One result per issue, in request order.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BulkDeleteResult' } }
+        '400':
+          description: '`issue.bulk_duplicate`, or validation (more than 500 issues).'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/issues/bulk-restore:
+    post:
+      summary: Restore up to 500 deleted issues at once
+      description: |
+        Project Admin and up in each issue's project, checked per issue, within each issue's
+        14-day window, as `POST /v1/issues/{key}/restore`. Every key gets a result: `unchanged`
+        when it was not deleted, `failed` with the error a single restore would have answered.
+        A key listed twice refuses the whole request.
+      tags: [issues]
+      parameters:
+        - $ref: '#/components/parameters/XOrganization'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkIssues' }
+      responses:
+        '200':
+          description: One result per issue, in request order.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BulkRestoreResult' } }
+        '400':
+          description: '`issue.bulk_duplicate`, or validation (more than 500 issues).'
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
@@ -9691,13 +9760,34 @@ components:
       properties:
         key: { type: string }
         result: { type: string, enum: [updated, unchanged, failed] }
-        error:
-          type: object
-          properties:
-            code: { type: string }
-            message: { type: string }
-            field: { type: string }
-            valid_values: { type: array, items: { type: string } }
+        error: { $ref: '#/components/schemas/BulkError' }
+    BulkError:
+      type: object
+      description: Present when result is failed.
+      properties:
+        code: { type: string }
+        message: { type: string }
+        field: { type: string }
+        valid_values: { type: array, items: { type: string } }
+    BulkIssues:
+      type: object
+      required: [issues]
+      properties:
+        issues: { type: array, minItems: 1, maxItems: 500, items: { type: string, example: PMS-118 } }
+    BulkDeleteResult:
+      type: object
+      required: [key, result]
+      properties:
+        key: { type: string }
+        result: { type: string, enum: [deleted, unchanged, failed] }
+        error: { $ref: '#/components/schemas/BulkError' }
+    BulkRestoreResult:
+      type: object
+      required: [key, result]
+      properties:
+        key: { type: string }
+        result: { type: string, enum: [restored, unchanged, failed] }
+        error: { $ref: '#/components/schemas/BulkError' }
     IssueFigures:
       type: object
       properties:

@@ -2,6 +2,9 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   AddIssueWatcherSchema,
+  BulkDeleteResultSchema,
+  BulkIssuesSchema,
+  BulkRestoreResultSchema,
   BulkUpdateIssuesSchema,
   BulkUpdateResultSchema,
   IssueCsvColumnSchema,
@@ -86,6 +89,8 @@ const IssueResponse = successEnvelope(IssueSchema);
 const IssuesResponse = successEnvelope(z.array(IssueListItemSchema));
 const FiguresResponse = successEnvelope(z.array(IssueFiguresSchema));
 const BulkResponse = successEnvelope(z.array(BulkUpdateResultSchema));
+const BulkDeleteResponse = successEnvelope(z.array(BulkDeleteResultSchema));
+const BulkRestoreResponse = successEnvelope(z.array(BulkRestoreResultSchema));
 const ActivityResponse = successEnvelope(z.array(IssueActivitySchema));
 const WatcherResponse = successEnvelope(IssueWatcherSchema);
 const WatchersResponse = successEnvelope(z.array(IssueWatcherSchema));
@@ -120,6 +125,20 @@ const issuesRoutes: FastifyPluginAsyncZod<Deps> = async (app, { issues, search }
     { schema: { body: BulkUpdateIssuesSchema, response: { 200: BulkResponse } } },
     async (request, reply) =>
       reply.okList(await issues.bulkUpdate(request.principal!, request.body, orgHints(request))),
+  );
+
+  app.post(
+    '/v1/issues/bulk-delete',
+    { schema: { body: BulkIssuesSchema, response: { 200: BulkDeleteResponse } } },
+    async (request, reply) =>
+      reply.okList(await issues.bulkRemove(request.principal!, request.body, orgHints(request))),
+  );
+
+  app.post(
+    '/v1/issues/bulk-restore',
+    { schema: { body: BulkIssuesSchema, response: { 200: BulkRestoreResponse } } },
+    async (request, reply) =>
+      reply.okList(await issues.bulkRestore(request.principal!, request.body, orgHints(request))),
   );
 
   app.get(

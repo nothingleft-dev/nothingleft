@@ -233,7 +233,10 @@ export function IssueTable({
       className={cn('relative', stale && 'is-stale')}
     >
       {phone ? null : (
-        <div ref={headerRef} className={cn('sticky top-0 z-10 bg-surface', scrolls && 'overflow-hidden')}>
+        <div
+          ref={headerRef}
+          className={cn('sticky top-[var(--list-sticky-top,0px)] z-10 bg-surface', scrolls && 'overflow-hidden')}
+        >
           <div
             role="row"
             style={{ gridTemplateColumns: template, minWidth: scrolls ? minWidth : undefined }}

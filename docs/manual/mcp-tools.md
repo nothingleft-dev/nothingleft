@@ -204,7 +204,7 @@ Changes one issue: only what you pass, and null clears. Fields, custom fields, s
 
 ### `bulk_update_issues`
 
-Applies the same changes to a list of keys or to every issue a query matches (at most 500). Each issue is checked alone; the answer lists what changed, what was already so and each failure with its reason.
+Applies the same changes to a list of keys or to every issue a query matches (at most 500): fields, assignees, tags, sprint, parent and custom fields. Each issue is checked alone; the answer lists what changed, what was already so and each failure with its reason.
 
 *Changes data.*
 

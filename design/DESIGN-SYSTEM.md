@@ -670,8 +670,14 @@ Route: `/projects/PP/issues?q=…` (also `/issues?q=…` across projects). **The
    any row shows them all. When the columns are wider than the page the table scrolls sideways
    under a frozen checkbox, P, T, key and title; the header still sticks and the right edge fades
    while columns are hidden.
-4. **Bulk bar**: sticky at the bottom, only while a selection exists: `N selected · Set
-   status · Set priority · Assign · Add tag | Move · More | Clear`.
+4. **Bulk bar**: only while a selection exists, it takes the toolbar's place right above the
+   checkboxes and sticks to the top as the list scrolls (the table header sticks under it):
+   `☐ N selected of M | Status · Assignee · Priority · Type · Due date · Tags · Sprint |
+   Edit fields… · More … Delete · Clear Esc`. Raised surface, strong border, icon + label on
+   every action. _Edit fields…_ is a side sheet that starts empty: _+ Add field_ adds only the
+   fields to change, custom fields included, each with a "Now:" line of what the selection
+   holds. Delete shows only for a Project Admin. A floating bottom pill was tried first and
+   went unnoticed (owner, 9 Dec 2026).
 5. Inline edit: the status pill and assignee open a `command` picker in place.
 6. Phones: key + title + status only; the query bar stays.
 

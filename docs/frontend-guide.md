@@ -1125,9 +1125,13 @@ Built in 1c; the visual rules are design § 8 and § 8a. How the pieces fit:
   pill is clicked. Whether a row is editable comes from `useProjectRoles`, never from a
   guess about the API's answer.
 - **Bulk edit** posts to `/v1/issues/bulk-update` and reads one result per key: a clean
-  run is a toast, anything refused opens a dialog listing each key with the API's
+  run is a toast with Undo, anything refused opens a dialog listing each key with the API's
   message and keeps those keys selected. Status, priority and type pickers merge the
-  selected issues' projects' lists by name.
+  selected issues' projects' lists by name. The bar (`bulk-bar.tsx`) takes the toolbar's
+  place while a selection exists and sticks; the table header reads `--list-sticky-top` to
+  sit under it. Undo is built from the rows as they were (`lib/issue-list/bulk.ts`): one
+  bulk request per distinct earlier state. `bulk-edit-sheet.tsx` collects several fields,
+  custom ones included, into one request; bulk delete undoes through `/v1/issues/bulk-restore`.
 - **Saved views** are tabs (`view-tabs.tsx`) and sidebar items (`saved-view-nav.tsx`); each
   counts itself with `GET /v1/issues?q=…&limit=1` (`pagination.total`), scoped to the project
   on a project list. Clicking a tab writes the view's query, name and sort into the URL;

@@ -468,6 +468,7 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
   const issues = issuesService({
     development,
     automations: () => automations,
+    tagging: () => services.tags,
     access,
     organizations: repos.organizations,
     projects: repos.projects,

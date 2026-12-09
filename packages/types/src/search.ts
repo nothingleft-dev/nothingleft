@@ -10,6 +10,7 @@ import {
 import { CUSTOM_FIELD_SLUG_PATTERN } from './custom-fields.ts';
 import { IssueSchema, UpdateIssueSchema } from './issues.ts';
 import { MemberRefSchema } from './organizations.ts';
+import { TagInputsSchema, TagNameSchema } from './tags.ts';
 
 export const QUERY_MAX_LENGTH = 2000;
 export const QueryTextSchema = z.string().max(QUERY_MAX_LENGTH);
@@ -92,31 +93,54 @@ export const UpdateSavedViewSchema = z.object({
 });
 export type UpdateSavedView = z.infer<typeof UpdateSavedViewSchema>;
 
+const BulkIssueKeysSchema = z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_UPDATE_MAX_ISSUES);
+
 export const BulkUpdateIssuesSchema = z.object({
-  issues: z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_UPDATE_MAX_ISSUES),
+  issues: BulkIssueKeysSchema,
   changes: UpdateIssueSchema.omit({ title: true, description_md: true })
     .extend({
       add_assignees: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
       remove_assignees: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
+      add_tags: TagInputsSchema.optional(),
+      remove_tags: z.array(TagNameSchema).min(1).max(50).optional(),
     })
     .refine(c => Object.keys(c).length > 0),
 });
 export type BulkUpdateIssues = z.infer<typeof BulkUpdateIssuesSchema>;
 
+// Present when result is failed: the same body the single-issue request would have answered with.
+const BulkErrorSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  field: z.string().optional(),
+  valid_values: z.array(z.string()).optional(),
+});
+export type BulkError = z.infer<typeof BulkErrorSchema>;
+
 export const BulkUpdateResultSchema = z.object({
   key: z.string(),
   result: z.enum(['updated', 'unchanged', 'failed']),
-  // Present when result is failed: the same body a single PATCH would have answered with.
-  error: z
-    .object({
-      code: z.string(),
-      message: z.string(),
-      field: z.string().optional(),
-      valid_values: z.array(z.string()).optional(),
-    })
-    .optional(),
+  error: BulkErrorSchema.optional(),
 });
 export type BulkUpdateResult = z.infer<typeof BulkUpdateResultSchema>;
+
+export const BulkIssuesSchema = z.object({ issues: BulkIssueKeysSchema });
+export type BulkIssues = z.infer<typeof BulkIssuesSchema>;
+
+// unchanged: already deleted (for delete) or not deleted (for restore).
+export const BulkDeleteResultSchema = z.object({
+  key: z.string(),
+  result: z.enum(['deleted', 'unchanged', 'failed']),
+  error: BulkErrorSchema.optional(),
+});
+export type BulkDeleteResult = z.infer<typeof BulkDeleteResultSchema>;
+
+export const BulkRestoreResultSchema = z.object({
+  key: z.string(),
+  result: z.enum(['restored', 'unchanged', 'failed']),
+  error: BulkErrorSchema.optional(),
+});
+export type BulkRestoreResult = z.infer<typeof BulkRestoreResultSchema>;
 
 export const IssueFiguresSchema = z.object({
   // null for the figures of the whole query; set with per=project.

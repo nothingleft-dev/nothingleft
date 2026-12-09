@@ -1,4 +1,7 @@
 import type {
+  BulkDeleteResult,
+  BulkIssues,
+  BulkRestoreResult,
   BulkUpdateIssues,
   BulkUpdateResult,
   ClearedRecentSearches,
@@ -47,6 +50,11 @@ export const clearRecentSearches = () => api.delete<ClearedRecentSearches>('/v1/
 
 export const bulkUpdateIssues = (body: BulkUpdateIssues) =>
   api.post<BulkUpdateResult[]>('/v1/issues/bulk-update', { body });
+
+export const bulkDeleteIssues = (body: BulkIssues) => api.post<BulkDeleteResult[]>('/v1/issues/bulk-delete', { body });
+
+export const bulkRestoreIssues = (body: BulkIssues) =>
+  api.post<BulkRestoreResult[]>('/v1/issues/bulk-restore', { body });
 
 export interface IssueFiguresQuery {
   q?: string;

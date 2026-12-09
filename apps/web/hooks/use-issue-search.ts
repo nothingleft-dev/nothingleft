@@ -1,9 +1,11 @@
 'use client';
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { BulkUpdateIssues, Issue, IssueListItem, UpdateIssue } from '@nothingleft/types';
+import type { BulkIssues, BulkUpdateIssues, Issue, IssueListItem, UpdateIssue } from '@nothingleft/types';
 import { updateIssue } from '@lib/api/issues';
 import {
+  bulkDeleteIssues,
+  bulkRestoreIssues,
   bulkUpdateIssues,
   clearRecentSearches,
   downloadIssuesCsv,
@@ -148,6 +150,32 @@ export function useBulkUpdateIssues() {
   return useMutation({
     mutationFn: (body: BulkUpdateIssues) => bulkUpdateIssues(body).then(r => r.data),
     onSettled: () => invalidateIssueLists(client),
+  });
+}
+
+export function useBulkDeleteIssues() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BulkIssues) => bulkDeleteIssues(body).then(r => r.data),
+    onSettled: () => {
+      invalidateIssueLists(client);
+      void client.invalidateQueries({
+        predicate: q => q.queryKey[0] === 'projects' && q.queryKey[2] === 'deleted-issues',
+      });
+    },
+  });
+}
+
+export function useBulkRestoreIssues() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BulkIssues) => bulkRestoreIssues(body).then(r => r.data),
+    onSettled: () => {
+      invalidateIssueLists(client);
+      void client.invalidateQueries({
+        predicate: q => q.queryKey[0] === 'projects' && q.queryKey[2] === 'deleted-issues',
+      });
+    },
   });
 }
 

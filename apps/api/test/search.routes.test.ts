@@ -364,3 +364,80 @@ describe('landing and the last project', () => {
     });
   });
 });
+
+describe('bulk tags', () => {
+  test('adds and removes tags per issue; a tag an issue lacks is skipped', async () => {
+    const [a, b] = [
+      (await create({ title: 'Bulk tag one' })).json().data.key,
+      (await create({ title: 'Bulk tag two', tags: ['legacy'] })).json().data.key,
+    ];
+    const res = await w.call(w.contributor, 'POST', '/v1/issues/bulk-update', {
+      issues: [a, b],
+      changes: { add_tags: ['triaged'], remove_tags: ['legacy'] },
+    });
+    expect(res.json().data).toEqual([
+      { key: a, result: 'updated' },
+      { key: b, result: 'updated' },
+    ]);
+    for (const key of [a, b]) {
+      const tags = (await w.call(w.admin, 'GET', `/v1/issues/${key}`)).json().data.tags;
+      expect(tags.map((t: { name: string }) => t.name)).toEqual(['triaged']);
+    }
+    const again = await w.call(w.contributor, 'POST', '/v1/issues/bulk-update', {
+      issues: [a],
+      changes: { remove_tags: ['legacy'] },
+    });
+    expect(again.json().data[0].result).toBe('unchanged');
+    const observer = await w.call(w.observer, 'POST', '/v1/issues/bulk-update', {
+      issues: [a],
+      changes: { add_tags: ['nope'] },
+    });
+    expect(observer.json().data[0]).toMatchObject({ result: 'failed', error: { code: 'forbidden' } });
+  });
+});
+
+describe('POST /v1/issues/bulk-delete and bulk-restore', () => {
+  test('a Project Admin deletes and restores per issue; a contributor is refused per issue', async () => {
+    const [a, b] = [
+      (await create({ title: 'Bulk delete one' })).json().data.key,
+      (await create({ title: 'Bulk delete two' })).json().data.key,
+    ];
+    const refused = await w.call(w.contributor, 'POST', '/v1/issues/bulk-delete', { issues: [a] });
+    expect(refused.json().data[0]).toMatchObject({ key: a, result: 'failed', error: { code: 'forbidden' } });
+
+    const deleted = await w.call(w.admin, 'POST', '/v1/issues/bulk-delete', { issues: [a, b, `${KEY}-999`] });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json().data).toEqual([
+      { key: a, result: 'deleted' },
+      { key: b, result: 'deleted' },
+      { key: `${KEY}-999`, result: 'failed', error: expect.objectContaining({ code: 'issue.not_found' }) },
+    ]);
+    expect((await w.call(w.admin, 'GET', `/v1/issues/${a}`)).statusCode).toBe(404);
+    const twice = await w.call(w.admin, 'POST', '/v1/issues/bulk-delete', { issues: [a] });
+    expect(twice.json().data[0].result).toBe('unchanged');
+
+    const restoredByContributor = await w.call(w.contributor, 'POST', '/v1/issues/bulk-restore', { issues: [a] });
+    expect(restoredByContributor.json().data[0].result).toBe('failed');
+
+    const restored = await w.call(w.admin, 'POST', '/v1/issues/bulk-restore', { issues: [a, b] });
+    expect(restored.json().data).toEqual([
+      { key: a, result: 'restored' },
+      { key: b, result: 'restored' },
+    ]);
+    expect((await w.call(w.admin, 'GET', `/v1/issues/${a}`)).statusCode).toBe(200);
+    const notDeleted = await w.call(w.admin, 'POST', '/v1/issues/bulk-restore', { issues: [a] });
+    expect(notDeleted.json().data[0].result).toBe('unchanged');
+  });
+
+  test('an outsider learns nothing, and duplicates refuse the request', async () => {
+    const key = (await create({ title: 'Hidden from outsiders' })).json().data.key;
+    const outsider = await w.call(w.outsider, 'POST', '/v1/issues/bulk-delete', { issues: [key] });
+    expect(outsider.json().data[0]).toMatchObject({ result: 'failed', error: { code: 'issue.not_found' } });
+    expect((await w.call(w.admin, 'GET', `/v1/issues/${key}`)).statusCode).toBe(200);
+    for (const path of ['/v1/issues/bulk-delete', '/v1/issues/bulk-restore']) {
+      const dupes = await w.call(w.admin, 'POST', path, { issues: [key, key.toLowerCase()] });
+      expect(dupes.json().error.code).toBe('issue.bulk_duplicate');
+      expect((await w.call(w.admin, 'POST', path, { issues: [] })).statusCode).toBe(400);
+    }
+  });
+});

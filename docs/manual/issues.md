@@ -379,12 +379,21 @@ search - works the same way.
 - **Edit in place**: click a status, the priority letter or the assignees to
   change them without opening the issue. Sort by clicking a column header;
   choose which columns show from the _Columns_ menu.
-- **Bulk edit**: select up to 500 issues and change their status, priority,
-  type, assignees, dates or estimate in one go. Assignees can be replaced,
-  added or removed. Each issue is changed on its own: if one cannot be (it is
-  in a project where you only observe, say), the others still are, and you see
+- **Bulk edit**: tick issues and the bar above the list turns into the
+  selection's actions, and stays at the top while you scroll: _Status_,
+  _Assignee_ (add, remove or replace), _Priority_, _Type_, _Due date_, _Tags_
+  (add or remove) and _Sprint_ (issues from one project). _Edit fields…_ opens
+  a panel for several changes at once: add only the fields you want to change,
+  custom fields included, and each shows what the selected issues hold now.
+  _More_ copies the keys or exports just these issues to CSV. Up to 500 issues
+  at a time. Each issue is changed on its own: if one cannot be (it is in a
+  project where you only observe, say), the others still are, and you see
   which ones failed and why. Every change lands in the issue's history as if
-  you had made it by hand.
+  you had made it by hand, and _Undo_ on the message puts the changed issues
+  back. Press `Esc` to clear the selection.
+- **Bulk delete**: Project Admins see _Delete_ in the same bar. You are asked
+  first, with every issue listed; the issues can then be restored for 14 days,
+  from _Undo_ or the project's deleted issues, like a single delete.
 - **Export to CSV** downloads the list exactly as searched and sorted, up to
   10,000 issues, with the columns you choose.
 
@@ -403,8 +412,10 @@ cannot change. Unarchive the project to work in it again.
   `{ "due_date": null }` removes the due date; leaving `due_date` out keeps
   it.
 - `POST /v1/issues/bulk-update` takes up to 500 keys and one set of changes,
-  and answers one result per key: `updated`, `unchanged` or `failed` with
-  the same error a single change would have given.
+  `add_tags` and `remove_tags` included, and answers one result per key:
+  `updated`, `unchanged` or `failed` with the same error a single change would
+  have given. `POST /v1/issues/bulk-delete` and `POST /v1/issues/bulk-restore`
+  take `{ "issues": [...] }` and answer the same way (`deleted` or `restored`).
 - Link issues with `POST /v1/issues/ACME-1/links` and
   `{ "link": "depends on", "issues": ["ACME-2"] }`, using the link names in
   the table above. Tag with `POST /v1/issues/ACME-1/tags` and

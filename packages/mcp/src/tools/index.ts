@@ -23,6 +23,8 @@ import {
 } from './configuration.ts';
 import {
   bulkUpdateIssues,
+  bulkDeleteIssues,
+  bulkRestoreIssues,
   createIssue,
   deleteIssue,
   getIssue,
@@ -126,6 +128,8 @@ export const TOOLS = [
   createIssue,
   updateIssue,
   bulkUpdateIssues,
+  bulkDeleteIssues,
+  bulkRestoreIssues,
   deleteIssue,
   restoreIssue,
   getIssueActivity,

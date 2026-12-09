@@ -536,6 +536,7 @@
   "mcp.action.project_role": "make {username} {role} in project {project}",
   "mcp.action.project_remove": "remove {username} from project {project}",
   "mcp.action.issue_delete": "delete {key} “{title}” (restorable for 14 days)",
+  "mcp.action.issues_bulk_delete": "delete {count} issues: {keys} (restorable for 14 days)",
   "mcp.action.comment_delete": "delete comment {id} on {key} by {author}",
   "mcp.action.work_item_delete": "delete {duration} logged by {author} on {date} against {key}",
   "mcp.action.attachment_delete": "delete {filename} from {key}",
