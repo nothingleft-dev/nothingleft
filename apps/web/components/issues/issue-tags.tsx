@@ -140,28 +140,8 @@ interface TagPickerProps {
 }
 
 export function TagPicker({ applied, open, onOpenChange, onChange, empty, context }: TagPickerProps) {
-  const [search, setSearch] = useState('');
-  const [creating, setCreating] = useState<string | null>(null);
-  const [color, setColor] = useState<LabelColor>(NEW_TAG_COLOR);
-  const debounced = useDebounced(search.trim(), 200);
-  const tags = useTags(debounced, open, context);
-
-  const typedSlug = slugify(search.trim());
-  const exists = (tags.data ?? []).some(t => t.slug === typedSlug) || applied.some(t => t.slug === typedSlug);
-  const appliedSlugs = new Set(applied.map(t => t.slug));
-  const loading = tags.isPending || debounced !== search.trim();
-
-  const reset = (next: boolean) => {
-    if (!next) {
-      setSearch('');
-      setCreating(null);
-      setColor(NEW_TAG_COLOR);
-    }
-    onOpenChange(next);
-  };
-
   return (
-    <Popover open={open} onOpenChange={reset}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -176,74 +156,105 @@ export function TagPicker({ applied, open, onOpenChange, onChange, empty, contex
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
-        {creating !== null ? (
-          <form
-            noValidate
-            className="flex flex-col gap-3 p-3"
-            onSubmit={e => {
-              e.preventDefault();
-              // React bubbles submit through portals: the create-issue form around this must not see it.
-              e.stopPropagation();
-              const name = creating.trim();
-              if (!name) return;
-              onChange({ name, slug: slugify(name), color }, true, true);
-              reset(false);
-            }}
-          >
-            <Field label="Name" value={creating} autoFocus onChange={e => setCreating(e.target.value)} />
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-text-secondary">Colour</span>
-              <LabelColorPicker value={color} onChange={setColor} />
-            </div>
-            <div className="flex items-center gap-2 text-xs text-text-secondary">
-              Preview
-              <TagChip tag={{ name: creating.trim() || 'Tag', slug: slugify(creating), color }} />
-            </div>
-            <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={!creating.trim()}>
-                Create tag
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(null)}>
-                Back
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <PickerCommand shouldFilter={false}>
-            <CommandInput placeholder="Find or create a tag" value={search} onValueChange={setSearch} />
-            <CommandList>
-              {loading && (tags.data ?? []).length === 0 ? (
-                <PickerSkeleton rows={3} />
-              ) : (
-                <CommandEmpty>{typedSlug ? 'No tag matches.' : 'This organisation has no tags yet.'}</CommandEmpty>
-              )}
-              {(tags.data ?? []).length > 0 ? (
-                <CommandGroup>
-                  {(tags.data ?? []).map(t => {
-                    const on = appliedSlugs.has(t.slug);
-                    return (
-                      <PickerItem checked={on} key={t.slug} value={t.slug} onSelect={() => onChange(t, !on)}>
-                        <i aria-hidden className={`l-${t.color} size-2 flex-none rounded-full bg-c-solid`} />
-                        <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                      </PickerItem>
-                    );
-                  })}
-                </CommandGroup>
-              ) : null}
-              {typedSlug && !exists && !loading ? (
-                <CommandGroup>
-                  <CommandItem value={`create:${typedSlug}`} onSelect={() => setCreating(search.trim())}>
-                    <Plus className="size-icon-sm" />
-                    <span className="min-w-0 flex-1 truncate">
-                      Create <span className="font-medium">{search.trim()}</span>
-                    </span>
-                  </CommandItem>
-                </CommandGroup>
-              ) : null}
-            </CommandList>
-          </PickerCommand>
-        )}
+        <TagPickerBody applied={applied} onChange={onChange} onCreated={() => onOpenChange(false)} context={context} />
       </PopoverContent>
     </Popover>
+  );
+}
+
+interface TagPickerBodyProps {
+  applied: readonly TagRef[];
+  onChange: TagPickerProps['onChange'];
+  /** After a new tag's form is sent. */
+  onCreated?: () => void;
+  context?: TagContext;
+}
+
+/** The search, list and create form, for any popover that offers tags. Mounted only while open. */
+export function TagPickerBody({ applied, onChange, onCreated, context }: TagPickerBodyProps) {
+  const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState<string | null>(null);
+  const [color, setColor] = useState<LabelColor>(NEW_TAG_COLOR);
+  const debounced = useDebounced(search.trim(), 200);
+  const tags = useTags(debounced, true, context);
+
+  const typedSlug = slugify(search.trim());
+  const exists = (tags.data ?? []).some(t => t.slug === typedSlug) || applied.some(t => t.slug === typedSlug);
+  const appliedSlugs = new Set(applied.map(t => t.slug));
+  const loading = tags.isPending || debounced !== search.trim();
+
+  if (creating !== null) {
+    return (
+      <form
+        noValidate
+        className="flex flex-col gap-3 p-3"
+        onSubmit={e => {
+          e.preventDefault();
+          // React bubbles submit through portals: the create-issue form around this must not see it.
+          e.stopPropagation();
+          const name = creating.trim();
+          if (!name) return;
+          onChange({ name, slug: slugify(name), color }, true, true);
+          setSearch('');
+          setCreating(null);
+          setColor(NEW_TAG_COLOR);
+          onCreated?.();
+        }}
+      >
+        <Field label="Name" value={creating} autoFocus onChange={e => setCreating(e.target.value)} />
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-text-secondary">Colour</span>
+          <LabelColorPicker value={color} onChange={setColor} />
+        </div>
+        <div className="flex items-center gap-2 text-xs text-text-secondary">
+          Preview
+          <TagChip tag={{ name: creating.trim() || 'Tag', slug: slugify(creating), color }} />
+        </div>
+        <div className="flex gap-2">
+          <Button type="submit" size="sm" disabled={!creating.trim()}>
+            Create tag
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setCreating(null)}>
+            Back
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <PickerCommand shouldFilter={false}>
+      <CommandInput placeholder="Find or create a tag" value={search} onValueChange={setSearch} />
+      <CommandList>
+        {loading && (tags.data ?? []).length === 0 ? (
+          <PickerSkeleton rows={3} />
+        ) : (
+          <CommandEmpty>{typedSlug ? 'No tag matches.' : 'This organisation has no tags yet.'}</CommandEmpty>
+        )}
+        {(tags.data ?? []).length > 0 ? (
+          <CommandGroup>
+            {(tags.data ?? []).map(t => {
+              const on = appliedSlugs.has(t.slug);
+              return (
+                <PickerItem checked={on} key={t.slug} value={t.slug} onSelect={() => onChange(t, !on)}>
+                  <i aria-hidden className={`l-${t.color} size-2 flex-none rounded-full bg-c-solid`} />
+                  <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                </PickerItem>
+              );
+            })}
+          </CommandGroup>
+        ) : null}
+        {typedSlug && !exists && !loading ? (
+          <CommandGroup>
+            <CommandItem value={`create:${typedSlug}`} onSelect={() => setCreating(search.trim())}>
+              <Plus className="size-icon-sm" />
+              <span className="min-w-0 flex-1 truncate">
+                Create <span className="font-medium">{search.trim()}</span>
+              </span>
+            </CommandItem>
+          </CommandGroup>
+        ) : null}
+      </CommandList>
+    </PickerCommand>
   );
 }

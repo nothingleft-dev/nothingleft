@@ -93,6 +93,18 @@ export const EventCatalogue = {
     updated: z.number().int().nonnegative(),
     failed: z.number().int().nonnegative(),
   }),
+  issues_bulk_deleted: z.object({
+    via: z.enum(['session', 'pat']),
+    requested: z.number().int().nonnegative(),
+    deleted: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  }),
+  issues_bulk_restored: z.object({
+    via: z.enum(['session', 'pat']),
+    requested: z.number().int().nonnegative(),
+    restored: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  }),
   issues_exported: z.object({ via: z.enum(['session', 'pat']) }),
   comment_created: z.object({
     via: z.enum(['session', 'pat']),

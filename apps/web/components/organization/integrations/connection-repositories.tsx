@@ -35,9 +35,9 @@ import { formatCount } from '@lib/numbers';
 import { cn } from '@lib/utils';
 import { toastError } from '@components/toast-error';
 
-// Healthy is the resting state: a hollow dot in neutral ink. Only a problem wears colour.
+// A working webhook is a solid green dot, readable without the word (owner, 10 Dec 2026); the label stays neutral ink.
 const WEBHOOK: Record<GitWebhookStatus, { label: string; hue: Hue }> = {
-  active: { label: 'Active', hue: 'gray' },
+  active: { label: 'Active', hue: 'green' },
   failing: { label: 'Failing', hue: 'red' },
   missing: { label: 'Missing', hue: 'amber' },
   not_applicable: { label: 'Via the app', hue: 'gray' },

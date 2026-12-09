@@ -22,7 +22,6 @@ import { formatDateTime } from '@lib/datetime';
 import { isInlineImage } from '@lib/files';
 import { cn } from '@lib/utils';
 import { toastError } from '@components/toast-error';
-import { TextButton } from '@components/text-button';
 
 interface AttachmentsSectionProps {
   issueKey: string;
@@ -42,7 +41,7 @@ const hasModifier = (event: MouseEvent) => event.metaKey || event.ctrlKey || eve
 
 /**
  * Hidden entirely while the issue has no files (owner, 25 Sep 2026); *Attach files* then lives in the
- * title row. Files already shown in the description or a comment hide behind *Hidden files N*.
+ * title row. Lists every file, those also shown in the text included (owner, 9 Dec 2026).
  */
 export function AttachmentsSection({
   issueKey,
@@ -56,7 +55,6 @@ export function AttachmentsSection({
   const failing = storage?.bring_your_own === 'failed';
   // Only an admin may read the bucket's name; members get the same sentence without it.
   const overview = useStorageOverview(slug ?? '', slug !== null && canManage && failing);
-  const [showHidden, setShowHidden] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [zoomed, setZoomed] = useState<LightboxImage | null>(null);
   const [deleting, setDeleting] = useState<Attachment | null>(null);
@@ -66,11 +64,8 @@ export function AttachmentsSection({
   const inTray = uploader?.uploads.some(u => u.status !== 'done') ?? false;
   if (!loading && all.length === 0 && !inTray) return null;
 
-  const hidden = all.filter(f => f.inline);
-  const listed = all.filter(f => !f.inline);
-  const shown = showHidden ? all : listed;
-  const images = shown.filter(f => isInlineImage(f.mime_type));
-  const others = shown.filter(f => !isInlineImage(f.mime_type));
+  const images = all.filter(f => isInlineImage(f.mime_type));
+  const others = all.filter(f => !isInlineImage(f.mime_type));
   const canUpload = uploader !== null && available;
   const byo = storage?.bring_your_own;
 
@@ -102,27 +97,9 @@ export function AttachmentsSection({
           {loading ? (
             <Skeleton aria-hidden className="ml-1.5 inline-block h-3 w-3 align-[-1px]" />
           ) : (
-            <span className="ml-1 font-normal tabular text-text-muted">{listed.length}</span>
+            <span className="ml-1 font-normal tabular text-text-muted">{all.length}</span>
           )}
         </h2>
-        {hidden.length > 0 ? (
-          <span className="flex items-center gap-1.5 text-xs text-text-secondary">
-            <span aria-hidden className="text-text-muted">
-              ·
-            </span>
-            Hidden files <span className="tabular">{hidden.length}</span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <TextButton aria-pressed={showHidden} onClick={() => setShowHidden(on => !on)} className="px-1">
-                  {showHidden ? 'Hide' : 'Show'}
-                </TextButton>
-              </TooltipTrigger>
-              <TooltipContent>
-                {hidden.length === 1 ? 'This file is' : 'These files are'} already shown in the description or a comment
-              </TooltipContent>
-            </Tooltip>
-          </span>
-        ) : null}
         {canUpload ? (
           <Button variant="ghost" size="xs" onClick={onAttach} className="ml-auto text-text-secondary">
             <Paperclip /> Attach files
@@ -167,10 +144,6 @@ export function AttachmentsSection({
             ))}
           </div>
         </div>
-      ) : shown.length === 0 && hidden.length > 0 ? (
-        <p className="pt-3 text-xs text-text-secondary">
-          Every file here is already shown in the description or a comment.
-        </p>
       ) : (
         <div className="flex flex-col gap-3 pt-3">
           {images.length > 0 ? (

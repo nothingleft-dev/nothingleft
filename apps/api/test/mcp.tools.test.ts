@@ -471,6 +471,31 @@ describe('issues', () => {
     expect(restored).toMatch(/^Restored/);
   });
 
+  test('bulk_delete_issues asks first, then deletes; bulk_restore_issues brings them back', async () => {
+    const [a, b] = [await newIssue(), await newIssue()];
+    const asked = await tool(t.admin, 'bulk_delete_issues', { issues: [a, b] }, 'declines');
+    expect(asked.code).toBe('mcp.confirm_declined');
+    expect(asked.asked).toContain(`delete 2 issues: ${a}, ${b}`);
+    expect((await w.call(w.admin, 'GET', `/v1/issues/${a}`)).statusCode).toBe(200);
+
+    const deleted = await ok(t.admin, 'bulk_delete_issues', { issues: [a, b] });
+    expect(deleted).toContain('**2 deleted**');
+    expect(deleted).toContain('bulk_restore_issues');
+    const restored = await ok(t.admin, 'bulk_restore_issues', { issues: [a, b] });
+    expect(restored).toContain('**2 restored**');
+  });
+
+  test('bulk_update_issues adds and removes tags', async () => {
+    const key = await newIssue();
+    const added = await ok(t.contributor, 'bulk_update_issues', { issues: [key], changes: { add_tags: ['triaged'] } });
+    expect(added).toContain('**1 updated**');
+    const removed = await ok(t.contributor, 'bulk_update_issues', {
+      issues: [key],
+      changes: { remove_tags: ['triaged'] },
+    });
+    expect(removed).toContain('**1 updated**');
+  });
+
   test('get_issue_activity names former members and reads snapshots', async () => {
     const key = await newIssue();
     await ok(t.contributor, 'update_issue', {
@@ -1735,6 +1760,7 @@ describe('destructive tools ask the person, every time', () => {
     { name: 'delete_work_item', who: 'contributor', args: () => ({ issue: f.issue, work_item: f.item }) },
     { name: 'delete_attachment', who: 'contributor', args: () => ({ issue: f.issue, file: 'keep.txt' }) },
     { name: 'delete_issue', who: 'admin', args: () => ({ issue: f.issue }) },
+    { name: 'bulk_delete_issues', who: 'admin', args: () => ({ issues: [f.issue] }) },
     { name: 'delete_view', who: 'contributor', args: () => ({ view: 'Keep view' }) },
     { name: 'delete_sprint', who: 'projectAdmin', args: () => ({ project: KEY, sprint: 'Keep sprint' }) },
     { name: 'delete_board', who: 'projectAdmin', args: () => ({ project: KEY, board: 'Keep board' }) },

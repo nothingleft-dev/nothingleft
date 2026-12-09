@@ -18,6 +18,8 @@ export const TOOL_GROUPS: Record<string, readonly ToolName[]> = {
     'bulk_update_issues',
     'delete_issue',
     'restore_issue',
+    'bulk_delete_issues',
+    'bulk_restore_issues',
     'get_issue_activity',
   ],
   'Custom fields': [

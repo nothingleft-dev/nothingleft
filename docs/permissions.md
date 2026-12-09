@@ -115,6 +115,11 @@ A link is checked on the issue it is made from; the other end needs only
 2026, 1d). A subtask link is *Set parent / subtask*, since it writes
 `parent_id`.
 
+*Bulk update* is checked per issue, in each issue's project; tags it adds or removes are also
+*Apply / remove tags on an issue* there (and *Create a new tag* for a new one). Bulk delete and bulk restore have no row of their own: each issue is checked
+against *Delete issue* in its project, so a contributor's selection deletes nothing and is told
+why per issue (9 Dec 2026).
+
 *Import issues from CSV* (owner, 10 Oct 2026, 6d) is uploading the file, reading it, the
 dry run, starting the import and reading its status, in the project it imports into. A token
 needs `admin:project`. Each row is then created as the importer, with every check a create

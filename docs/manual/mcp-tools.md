@@ -204,7 +204,7 @@ Changes one issue: only what you pass, and null clears. Fields, custom fields, s
 
 ### `bulk_update_issues`
 
-Applies the same changes to a list of keys or to every issue a query matches (at most 500). Each issue is checked alone; the answer lists what changed, what was already so and each failure with its reason.
+Applies the same changes to a list of keys or to every issue a query matches (at most 500): fields, assignees, tags, sprint, parent and custom fields. Each issue is checked alone; the answer lists what changed, what was already so and each failure with its reason.
 
 *Changes data.*
 
@@ -235,6 +235,29 @@ Brings back a soft-deleted issue within its 14-day window, with its comments, ti
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `issue` | string | yes | Issue key, e.g. "PP-12". |
+| `org` | string |  |  |
+
+### `bulk_delete_issues`
+
+Soft-deletes a list of keys or every issue a query matches (at most 500), each as delete_issue would: restorable with bulk_restore_issues for 14 days, then purged. Project Admins only, checked per issue. Asks you to confirm before acting.
+
+*Changes data; asks you to confirm in your MCP client first.*
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `issues` | list of string |  | Issue keys. Give this or `query`. |
+| `query` | string |  | Every issue it matches, as in search_issues (bulk_delete_issues). |
+| `org` | string |  |  |
+
+### `bulk_restore_issues`
+
+Brings back up to 500 soft-deleted issues within their 14-day window, each as restore_issue would.
+
+*Changes data.*
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `issues` | list of string | yes | Keys of deleted issues. |
 | `org` | string |  |  |
 
 ### `get_issue_activity`

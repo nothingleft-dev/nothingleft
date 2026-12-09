@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@components/confirm-dialog';
 import { EmptyState } from '@components/empty-state';
 import { Kbd } from '@components/kbd';
 import { PageTitle } from '@components/page-title';
-import { BulkBar } from '@components/issues/list/bulk-bar';
+import { BulkBar, selectionQuery } from '@components/issues/list/bulk-bar';
 import { IssueTable, IssueTableSkeleton } from '@components/issues/list/issue-table';
 import { useListUrlState } from '@components/issues/list/list-state';
 import { ListToolbar } from '@components/issues/list/list-toolbar';
@@ -161,6 +161,12 @@ export function IssueList({ project, base = '', title, views: withViews = true, 
       { onError: error => toastError('Could not export the issues', error, { retry: exportCsv }) },
     );
 
+  const exportSelected = (keys: string[]): void =>
+    exporter.mutate(
+      { q: selectionQuery(keys), project, sort: state.sort, columns: csvColumnsFor(columns, defs) },
+      { onError: error => toastError('Could not export the issues', error, { retry: () => exportSelected(keys) }) },
+    );
+
   const projectEmpty = project !== undefined && projectQuery.data && total === 0 && fullQuery === '';
   const loading = search.isPending && !search.data;
   const hasTabs = withViews && views.length > 0;
@@ -188,7 +194,10 @@ export function IssueList({ project, base = '', title, views: withViews = true, 
   const scopeName = project ? (projectQuery.data?.name ?? project) : 'your projects';
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className="flex flex-col gap-4"
+      style={{ '--list-sticky-top': selectedRows.length > 0 ? '40px' : '0px' } as React.CSSProperties}
+    >
       {title ? <PageTitle>{title}</PageTitle> : null}
       {projectQuery.data?.is_archived ? (
         <ArchivedNotice>
@@ -207,7 +216,20 @@ export function IssueList({ project, base = '', title, views: withViews = true, 
         saveLabel={activeView && modified && activeView.can_edit ? 'Save as new view' : 'Save view'}
       />
 
-      {projectEmpty ? null : (
+      {projectEmpty ? null : selectedRows.length > 0 ? (
+        // As tall as the toolbar it replaces, so nothing below moves; the table's header sticks under it.
+        <div className="sticky top-0 z-20 -mx-1 -my-[5px] bg-surface p-1 pt-0.5">
+          <BulkBar
+            selected={selectedRows}
+            total={total}
+            allSelected={selectedRows.length === rows.length}
+            onSelectAll={all => setSelection(all ? new Set(rows.map(r => r.key)) : new Set())}
+            onClear={() => setSelection(new Set())}
+            onKeepFailed={keys => setSelection(new Set(keys))}
+            onExport={exportSelected}
+          />
+        </div>
+      ) : (
         <ListToolbar
           controls={!frozen && (loading || rows.length > 0)}
           tabs={
@@ -294,12 +316,6 @@ export function IssueList({ project, base = '', title, views: withViews = true, 
       ) : (
         table
       )}
-
-      <BulkBar
-        selected={selectedRows}
-        onClear={() => setSelection(new Set())}
-        onKeepFailed={keys => setSelection(new Set(keys))}
-      />
 
       <SaveViewDialog
         open={saving !== null}

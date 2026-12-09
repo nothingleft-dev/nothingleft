@@ -131,7 +131,7 @@ request_id `01937f2a-…`
 ### Conventions every tool follows
 
 - **Definitions cost context, so they are kept small (8c, 8 Nov 2026).** About 25k tokens
-  for all 118 tools (from ~45k), enforced by a test in `apps/api/test/mcp.routes.test.ts`:
+  for all 120 tools (from ~45k), enforced by a test in `apps/api/test/mcp.routes.test.ts`:
   105,000 characters in total and 3,200 per tool. With every description removed the tools
   would still cost ~15k tokens, so a smaller total means fewer tools, not fewer words.
   - Help shared by every tool (`org`, people, dates, durations, `limit`/`offset`,
@@ -653,9 +653,11 @@ to this list as they ship. Every tool also takes `org`.
 | `get_issue_description` | Paged retrieval of a long description (`issue`, `offset`, `length`) |
 | `create_issue` | Everything in one call: title, description, type, priority, status, assignees, tags (created on first use), estimate, dates, parent, links, custom fields |
 | `update_issue` | Partial; `null` clears. Also `add_tags` / `remove_tags`, `add_watchers` / `remove_watchers`, and your own `watch` / `star` / `vote` |
-| `bulk_update_issues` | A key list or a `query` (at most 500), per-issue results |
+| `bulk_update_issues` | A key list or a `query` (at most 500), per-issue results; fields, assignees, tags, sprint, parent, custom fields |
 | `delete_issue` | Soft delete, restorable for 14 days. Asks first. |
 | `restore_issue` | Undo a delete within the window |
+| `bulk_delete_issues` | `delete_issue` for a key list or a `query` (at most 500), per-issue results. Asks first, naming the keys. |
+| `bulk_restore_issues` | `restore_issue` for up to 500 keys |
 | `get_issue_activity` | The history, former members by name |
 
 ### Relations and hierarchy

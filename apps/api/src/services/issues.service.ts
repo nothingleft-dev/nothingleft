@@ -1,10 +1,15 @@
 import type { DevelopmentReader } from '@services/git-development';
 import type { AutomationsService } from '@services/automations.service';
+import type { TagsService } from '@services/tags.service';
 import {
   ISSUE_CSV_COLUMNS,
   ISSUE_REF_PICKER_LIMIT,
   ISSUE_RESTORE_WINDOW_DAYS,
   type BoardCard,
+  type BulkDeleteResult,
+  type BulkError,
+  type BulkIssues,
+  type BulkRestoreResult,
   type BulkUpdateIssues,
   type BulkUpdateResult,
   type CreateIssue,
@@ -121,6 +126,8 @@ export interface IssuesDeps {
   development: DevelopmentReader;
   /** Lazy: the automations service is built after this one. */
   automations?: () => Pick<AutomationsService, 'childResolved' | 'markedDuplicate'>;
+  /** Lazy: the tags service is built after this one, and is what bulk tagging goes through. */
+  tagging?: () => Pick<TagsService, 'apply' | 'untag'>;
   /** Injected so coalescing can be tested across its window without waiting. */
   now?: () => Date;
 }
@@ -325,6 +332,25 @@ function automationOf(value: unknown): { name: string; cause: string } | null {
     : null;
 }
 
+function rejectDuplicateKeys(keys: readonly string[]) {
+  const seen = new Set<string>();
+  for (const key of keys) {
+    const folded = key.toUpperCase();
+    if (seen.has(folded)) throw new AppError('issue.bulk_duplicate', 400, { key }, 'issues');
+    seen.add(folded);
+  }
+}
+
+function bulkError(err: unknown): BulkError {
+  if (!(err instanceof AppError)) throw err;
+  return {
+    code: err.code,
+    message: err.message,
+    ...(err.field ? { field: err.field } : {}),
+    ...(err.validValues ? { valid_values: err.validValues } : {}),
+  };
+}
+
 export function issuesService(deps: IssuesDeps) {
   const {
     access,
@@ -343,6 +369,28 @@ export function issuesService(deps: IssuesDeps) {
   const now = deps.now ?? (() => new Date());
 
   const notFound = (key: string) => new AppError('issue.not_found', 404, { key }, 'key');
+
+  /** Removing a tag the issue does not carry is a no-op here, as the bulk change asks for an end state. */
+  async function retag(
+    principal: Principal,
+    issue: Issue,
+    add: BulkUpdateIssues['changes']['add_tags'],
+    remove: BulkUpdateIssues['changes']['remove_tags'],
+    hints: OrgHints,
+  ): Promise<Issue> {
+    const tagging = deps.tagging?.();
+    if (!tagging) throw new Error('Bulk tagging needs the tags service.');
+    let after = issue;
+    if (add?.length) after = await tagging.apply(principal, after.key, { tags: add }, hints);
+    for (const tag of remove ?? []) {
+      try {
+        after = await tagging.untag(principal, after.key, tag, hints);
+      } catch (err) {
+        if (!(err instanceof AppError && err.code === 'issue.not_tagged')) throw err;
+      }
+    }
+    return after;
+  }
 
   const memberRef = (person: IssuePerson | undefined): MemberRef =>
     person
@@ -1174,15 +1222,10 @@ export function issuesService(deps: IssuesDeps) {
       return { filename: `${sc.org.organization.slug}-issues-${date}.csv`, rows: rows() };
     },
 
-    /** Each issue in its own transaction: one refusal never undoes the others. */
+    /** Each issue on its own: one refusal never undoes the others. */
     async bulkUpdate(principal: Principal, input: BulkUpdateIssues, hints: OrgHints = {}): Promise<BulkUpdateResult[]> {
-      const seen = new Set<string>();
-      for (const key of input.issues) {
-        const folded = key.toUpperCase();
-        if (seen.has(folded)) throw new AppError('issue.bulk_duplicate', 400, { key }, 'issues');
-        seen.add(folded);
-      }
-      const { add_assignees, remove_assignees, ...changes } = input.changes;
+      rejectDuplicateKeys(input.issues);
+      const { add_assignees, remove_assignees, add_tags, remove_tags, ...changes } = input.changes;
       const results: BulkUpdateResult[] = [];
       for (const key of input.issues) {
         try {
@@ -1201,20 +1244,11 @@ export function issuesService(deps: IssuesDeps) {
             for (const u of remove_assignees ?? []) base.delete(u.replace(/^@/, '').toLowerCase());
             patch.assignees = [...base.values()];
           }
-          const after = await this.update(principal, before.key, patch, hints);
+          let after = Object.keys(patch).length > 0 ? await this.update(principal, before.key, patch, hints) : before;
+          if (add_tags || remove_tags) after = await retag(principal, after, add_tags, remove_tags, hints);
           results.push({ key: after.key, result: after.updated_at === before.updated_at ? 'unchanged' : 'updated' });
         } catch (err) {
-          if (!(err instanceof AppError)) throw err;
-          results.push({
-            key,
-            result: 'failed',
-            error: {
-              code: err.code,
-              message: err.message,
-              ...(err.field ? { field: err.field } : {}),
-              ...(err.validValues ? { valid_values: err.validValues } : {}),
-            },
-          });
+          results.push({ key, result: 'failed', error: bulkError(err) });
         }
       }
       const failed = results.filter(r => r.result === 'failed').length;
@@ -1225,6 +1259,61 @@ export function issuesService(deps: IssuesDeps) {
           requested: results.length,
           updated: results.filter(r => r.result === 'updated').length,
           failed,
+        },
+        { userId: principal.userId },
+      );
+      return results;
+    },
+
+    async bulkRemove(principal: Principal, input: BulkIssues, hints: OrgHints = {}): Promise<BulkDeleteResult[]> {
+      rejectDuplicateKeys(input.issues);
+      const results: BulkDeleteResult[] = [];
+      for (const key of input.issues) {
+        try {
+          const located = await locate(principal, key, hints, { includeDeleted: true });
+          if (located.issue.deleted_at) {
+            if (!can(principal, 'issue.delete', located.project.scope)) throw notFound(key);
+            results.push({ key: keyIn(located.project)(located.issue), result: 'unchanged' });
+            continue;
+          }
+          const removed = await this.remove(principal, key, hints);
+          results.push({ key: removed.key, result: 'deleted' });
+        } catch (err) {
+          results.push({ key, result: 'failed', error: bulkError(err) });
+        }
+      }
+      analytics.capture(
+        'issues_bulk_deleted',
+        {
+          via: principal.via,
+          requested: results.length,
+          deleted: results.filter(r => r.result === 'deleted').length,
+          failed: results.filter(r => r.result === 'failed').length,
+        },
+        { userId: principal.userId },
+      );
+      return results;
+    },
+
+    async bulkRestore(principal: Principal, input: BulkIssues, hints: OrgHints = {}): Promise<BulkRestoreResult[]> {
+      rejectDuplicateKeys(input.issues);
+      const results: BulkRestoreResult[] = [];
+      for (const key of input.issues) {
+        try {
+          const located = await locate(principal, key, hints, { includeDeleted: true });
+          const restored = await this.restore(principal, key, hints);
+          results.push({ key: restored.key, result: located.issue.deleted_at ? 'restored' : 'unchanged' });
+        } catch (err) {
+          results.push({ key, result: 'failed', error: bulkError(err) });
+        }
+      }
+      analytics.capture(
+        'issues_bulk_restored',
+        {
+          via: principal.via,
+          requested: results.length,
+          restored: results.filter(r => r.result === 'restored').length,
+          failed: results.filter(r => r.result === 'failed').length,
         },
         { userId: principal.userId },
       );

@@ -27,6 +27,8 @@ import type { ActivityFilters } from '@lib/api/activity';
 import { toastError } from '@components/toast-error';
 import { PendingButton } from '@components/pending-button';
 import { LoadMore } from '@components/text-button';
+import { cn } from '@lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@components/tooltip';
 
 export function AuditTab({ organization }: { organization: Organization }) {
   const [filters, setFilters] = useState<ActivityFilters>({});
@@ -137,9 +139,7 @@ export function AuditTab({ organization }: { organization: Organization }) {
                     {detail ? <Detail parts={detail} /> : null}
                   </div>
 
-                  <span className="w-28 shrink-0 text-right font-mono text-2xs text-text-secondary max-md:hidden">
-                    {row.ip}
-                  </span>
+                  <IpAddress ip={row.ip} />
                   <RelativeTime
                     value={row.created_at}
                     className="w-28 shrink-0 text-right text-xs tabular max-sm:w-auto max-sm:self-start"
@@ -157,6 +157,22 @@ export function AuditTab({ organization }: { organization: Organization }) {
         </>
       )}
     </div>
+  );
+}
+
+/** An IPv6 address is up to 39 characters: it is cut to the column, and the whole of it is in the tooltip. */
+function IpAddress({ ip }: { ip: string | null }) {
+  const className = 'w-36 shrink-0 truncate text-right font-mono text-2xs text-text-secondary max-md:hidden';
+  if (!ip || !ip.includes(':')) return <span className={className}>{ip}</span>;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className={cn(className, 'rounded-sm')}>
+          {ip}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="font-mono">{ip}</TooltipContent>
+    </Tooltip>
   );
 }
 

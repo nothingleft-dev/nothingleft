@@ -8,6 +8,8 @@ import {
   ISSUE_LINK_NAME_VALUES,
   type ArticleSummary,
   type Attachment,
+  type BulkDeleteResult,
+  type BulkRestoreResult,
   type BulkUpdateResult,
   type Comment,
   type Issue,
@@ -487,12 +489,14 @@ const bulkChanges = z.strictObject({
   due_date: nullable(arg.calendarDate, 'clears it'),
   parent: nullable(arg.issue, 'makes them top-level'),
   custom_fields: customFieldsArg.optional(),
+  add_tags: arg.tagList('Tags to add').optional(),
+  remove_tags: arg.tagList('Tags to take off; one an issue does not carry is skipped').optional(),
 });
 
 export const bulkUpdateIssues = defineTool({
   name: 'bulk_update_issues',
   title: 'Update many issues',
-  description: `Applies the same changes to a list of keys or to every issue a query matches (at most ${BULK_UPDATE_MAX_ISSUES}). Each issue is checked alone; the answer lists what changed, what was already so and each failure with its reason.`,
+  description: `Applies the same changes to a list of keys or to every issue a query matches (at most ${BULK_UPDATE_MAX_ISSUES}): fields, assignees, tags, sprint, parent and custom fields. Each issue is checked alone; the answer lists what changed, what was already so and each failure with its reason.`,
   input: z.strictObject({
     issues: z
       .array(arg.issue)
@@ -536,29 +540,111 @@ export const bulkUpdateIssues = defineTool({
       ...scope(args.org),
       body: { issues: keys, changes },
     });
-    const count = (r: BulkUpdateResult['result']) => data.filter(d => d.result === r);
-    const failed = count('failed');
+    return { markdown: bulkSummary(data, 'updated', 'Updated') };
+  },
+});
+
+function bulkSummary<R extends BulkUpdateResult | BulkDeleteResult | BulkRestoreResult>(
+  data: readonly R[],
+  done: R['result'],
+  label: string,
+  footer?: string,
+): string {
+  const count = (r: R['result']) => data.filter(d => d.result === r);
+  const failed = count('failed');
+  const changed = count(done);
+  return join(
+    `**${changed.length} ${label.toLowerCase()}**, ${count('unchanged').length} already so, ${failed.length} failed — of ${data.length}.`,
+    changed.length ? `${label}: ${changed.map(d => d.key).join(', ')}` : null,
+    failed.length
+      ? table(
+          ['Issue', 'Error', 'Reason'],
+          failed.map(f => [
+            f.key,
+            code(f.error?.code ?? 'failed'),
+            (f.error?.message ?? '') + (f.error?.valid_values?.length ? ` Valid: ${list(f.error.valid_values)}` : ''),
+          ]),
+        )
+      : null,
+    changed.length && footer ? footer : null,
+  );
+}
+
+const bulkKeys = (tool: string) =>
+  z.strictObject({
+    issues: z
+      .array(arg.issue)
+      .min(1)
+      .max(BULK_UPDATE_MAX_ISSUES)
+      .optional()
+      .describe('Issue keys. Give this or `query`.'),
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .optional()
+      .describe(`Every issue it matches, as in search_issues (${tool}).`),
+    org: arg.org,
+  });
+
+async function bulkTargets(
+  ctx: ToolContext,
+  tool: string,
+  args: { issues?: string[] | undefined; query?: string | undefined; org?: string | undefined },
+): Promise<string[]> {
+  if ((args.issues === undefined) === (args.query === undefined)) {
+    throw ToolError.local('mcp.invalid_arguments', { tool }, { hints: ['Give `issues` or `query`, not both.'] });
+  }
+  return args.issues ? args.issues.map(issueKey) : matching(ctx, args.query!, args.org);
+}
+
+export const bulkDeleteIssues = defineTool({
+  name: 'bulk_delete_issues',
+  title: 'Delete many issues',
+  description: `Soft-deletes a list of keys or every issue a query matches (at most ${BULK_UPDATE_MAX_ISSUES}), each as delete_issue would: restorable with bulk_restore_issues for 14 days, then purged. Project Admins only, checked per issue. Asks you to confirm before acting.`,
+  input: bulkKeys('bulk_delete_issues'),
+  kind: 'destructive',
+  endpoints: ['POST /v1/issues/bulk-delete', 'GET /v1/issues'],
+  async describeAction(ctx, args) {
+    const keys = await bulkTargets(ctx, 'bulk_delete_issues', args);
+    const shown = keys.slice(0, 20).join(', ') + (keys.length > 20 ? `, +${keys.length - 20} more` : '');
+    return t('mcp.action.issues_bulk_delete', { count: keys.length, keys: shown });
+  },
+  async run(ctx, args) {
+    const keys = await bulkTargets(ctx, 'bulk_delete_issues', args);
+    if (!keys.length) return { markdown: `No issues match ${code(args.query!)}; nothing deleted.` };
+    const { data } = await ctx.api.send<BulkDeleteResult[]>('POST', '/v1/issues/bulk-delete', {
+      ...scope(args.org),
+      body: { issues: keys },
+    });
     return {
-      markdown: join(
-        `**${count('updated').length} updated**, ${count('unchanged').length} already so, ${failed.length} failed — of ${data.length}.`,
-        count('updated').length
-          ? `Updated: ${count('updated')
-              .map(d => d.key)
-              .join(', ')}`
-          : null,
-        failed.length
-          ? table(
-              ['Issue', 'Error', 'Reason'],
-              failed.map(f => [
-                f.key,
-                code(f.error?.code ?? 'failed'),
-                (f.error?.message ?? '') +
-                  (f.error?.valid_values?.length ? ` Valid: ${list(f.error.valid_values)}` : ''),
-              ]),
-            )
-          : null,
+      markdown: bulkSummary(
+        data,
+        'deleted',
+        'Deleted',
+        'Restore them with bulk_restore_issues before they are purged.',
       ),
     };
+  },
+});
+
+export const bulkRestoreIssues = defineTool({
+  name: 'bulk_restore_issues',
+  title: 'Restore many issues',
+  description: `Brings back up to ${BULK_UPDATE_MAX_ISSUES} soft-deleted issues within their 14-day window, each as restore_issue would.`,
+  input: z.strictObject({
+    issues: z.array(arg.issue).min(1).max(BULK_UPDATE_MAX_ISSUES).describe('Keys of deleted issues.'),
+    org: arg.org,
+  }),
+  kind: 'write',
+  endpoints: ['POST /v1/issues/bulk-restore'],
+  async run(ctx, args) {
+    const { data } = await ctx.api.send<BulkRestoreResult[]>('POST', '/v1/issues/bulk-restore', {
+      ...scope(args.org),
+      body: { issues: args.issues.map(issueKey) },
+    });
+    return { markdown: bulkSummary(data, 'restored', 'Restored') };
   },
 });
 
