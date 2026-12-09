@@ -29,7 +29,7 @@ export const SITEMAP_PAGES = {
   '/docs/getting-started': { lastmod: '2026-11-24T02:30:00+05:30' },
   '/docs/members': { lastmod: '2026-11-17T22:11:28+05:30' },
   '/docs/limits-and-billing': { lastmod: '2026-11-10T12:00:00+05:30' },
-  '/docs/issues': { lastmod: '2026-12-05T16:03:06+05:30' },
+  '/docs/issues': { lastmod: '2026-12-09T23:34:09+05:30' },
   '/docs/custom-fields': { lastmod: '2026-12-05T16:03:06+05:30' },
   '/docs/search': { lastmod: '2026-11-17T22:11:28+05:30' },
   '/docs/agile': { lastmod: '2026-11-24T01:10:00+05:30' },

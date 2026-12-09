@@ -305,8 +305,8 @@ rather than attached, and if you never save, the files are thrown away after two
   SVG images included, downloads. Click an image to see it full size; right-click it to
   open it in a new tab.
 - The issue's _Attachments_ section lists every file, and appears once the issue has one.
-  Files already shown in the description or a comment are hidden from it -
-  _Attachments 3 · Hidden files 2_ - with _Show_ to list them too.
+  Files already shown in the description or a comment are listed there too, and its
+  count includes them.
 - Files are private. A file link works only for someone signed in who can open the
   issue, and stops working for anyone who loses access. Alex Lee can paste a file link
   into a chat, but only members of the ACME project can open it.

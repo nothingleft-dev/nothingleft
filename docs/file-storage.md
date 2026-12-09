@@ -233,14 +233,15 @@ public R2 custom domain, and it serves avatars only.
 
 ## Inline vs listed attachments
 
-An attachment referenced inline in the description or a
-comment is **hidden from the attachments list by default**, since it is
-already visible in context. The list shows a count of them —
-*"Attachments 3 · Hidden files 3"* — with a toggle to reveal.
+The attachments list shows **every** file on the issue, including one already
+referenced inline in the description or a comment, and its count is the total.
+A reader looking for a file finds it in one place, whether or not the text
+also shows it.
 
 An attachment is considered inline when its ID appears in the markdown of the
 issue or any of its live comments, computed on every read rather than stored: the API
-answers it as `inline` on each attachment, so the web only counts.
+answers it as `inline` on each attachment. The web uses it to warn, before a
+delete, that the text will stop showing the file.
 
 ## Images
 

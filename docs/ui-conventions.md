@@ -183,14 +183,12 @@ nothing is linked. With no links, the section is its heading row alone — _Link
 issues_ (_No other linked issues_ on a subtask), with `Create subtask` and `Add links` at its right end; a
 reader who cannot edit sees no section at all.
 
-**Attachments section:** count, plus a _Hidden files N_ note for attachments
-already shown inline in the description or comments, with a toggle to reveal
-them. `Attach files` action. As built in 1f (owner decisions, 25 Sep 2026):
+**Attachments section:** count and `Attach files` action. As built in 1f (owner
+decisions, 25 Sep 2026, revised 9 Dec 2026):
 
-- **The header** reads `Attachments N · Hidden files M  Show`: N counts the files
-  listed, M the ones hidden because the description or a live comment already shows
-  them (the API's `inline`); _Show_ / _Hide_ toggles them into the list. There is
-  no overflow menu — nothing needs it yet.
+- **The header** reads `Attachments N`: N counts every file on the issue. Files the
+  description or a live comment already shows are listed too, never hidden behind a
+  toggle (owner, 9 Dec 2026). There is no overflow menu — nothing needs it yet.
 - At 100 % of the storage quota _Attach files_ and the editor's attach tool are disabled, with the
   reason in their tooltip.
 - **No files, no section**, for everyone. _Attach files_ is then the paperclip among the
