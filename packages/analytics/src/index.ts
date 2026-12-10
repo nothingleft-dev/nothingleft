@@ -75,12 +75,15 @@ export function createAnalytics(
       if (!client || !config.errorsEnabled) return;
       const redacted = redactError(error);
       const err = redacted instanceof Error ? redacted : new Error(String(redacted));
-      client.captureException(err, distinctId(ctx.user_id), {
-        request_id: ctx.request_id,
-        route: ctx.route,
-        method: ctx.method,
-        status_code: ctx.status_code,
-        org_id: ctx.org_id === undefined ? undefined : orgGroupId(ctx.org_id),
+      client.captureException(err, {
+        distinctId: distinctId(ctx.user_id),
+        properties: {
+          request_id: ctx.request_id,
+          route: ctx.route,
+          method: ctx.method,
+          status_code: ctx.status_code,
+          org_id: ctx.org_id === undefined ? undefined : orgGroupId(ctx.org_id),
+        },
       });
     },
 
