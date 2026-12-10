@@ -69,8 +69,10 @@ def close_ingress():
     if state.exists():
         ids = json.loads(state.read_text())
         if ids:
+            # A rate-limited removal would leave the runner's SSH ingress open; removal is safe to repeat.
             network().remove_network_security_group_security_rules(os.environ['OCI_DEPLOY_NSG'],
-                oci.core.models.RemoveNetworkSecurityGroupSecurityRulesDetails(security_rule_ids=ids))
+                oci.core.models.RemoveNetworkSecurityGroupSecurityRulesDetails(security_rule_ids=ids),
+                retry_strategy=oci.retry.DEFAULT_RETRY_STRATEGY)
         state.unlink()
         print('Temporary SSH ingress removed')
 
