@@ -50,6 +50,13 @@
       "when": 1794310690603,
       "tag": "0006_close_duplicates_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796921822173,
+      "tag": "0007_git_account_name",
+      "breakpoints": true
     }
   ]
 }

@@ -431,6 +431,7 @@ export function gitRepositoriesService(deps: GitRepositoriesDeps) {
           includeRemoved: Boolean(query.connection),
         },
         { limit: query.limit, offset: query.offset },
+        { key: query.sort, desc: query.order === 'desc' },
       );
       return { data: await toDtos(org, principal, rows, forProject), total };
     },

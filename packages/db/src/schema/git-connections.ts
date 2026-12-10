@@ -19,6 +19,8 @@ export const git_connections = pgTable(
     auth_kind: text().notNull(),
     installation_id: text(),
     account_login: text().notNull(),
+    account_name: text(),
+    account_description: text(),
     account_avatar_url: text(),
     account_url: text().notNull(),
     token_ciphertext: text(),

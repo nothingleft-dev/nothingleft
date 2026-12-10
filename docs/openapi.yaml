@@ -7386,11 +7386,13 @@ paths:
         - { name: q, in: query, schema: { type: string, maxLength: 200 }, description: Part of the full name. }
         - { name: linked, in: query, schema: { type: string, enum: ['true', 'false'] } }
         - { name: project, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [name, linked, webhook, last_event], default: name }, description: '`linked` by the first linked project key, unlinked last; `webhook` in the order active, failing, missing, not_applicable; `last_event` with never-delivered last. Ties go by name.' }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: asc } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
         '200':
-          description: A page of repositories, ordered by name.
+          description: A page of repositories, in the order `sort` and `order` ask for.
           content:
             application/json:
               schema:
@@ -10401,9 +10403,11 @@ components:
             webhook_registration: { type: boolean }
     GitAccount:
       type: object
-      required: [login, avatar_url, url]
+      required: [login, name, description, avatar_url, url]
       properties:
         login: { type: string }
+        name: { type: [string, 'null'], description: 'The display name the provider shows, `Acme Corp` over the path `acme`. Read at connect and at each re-sync.' }
+        description: { type: [string, 'null'], description: "The group's or organisation's description, or the person's bio." }
         avatar_url: { type: [string, 'null'] }
         url: { type: string }
     GitConnection:

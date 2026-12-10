@@ -569,6 +569,10 @@ export const GIT_CONNECTION_HEALTH = [
 export type GitConnectionHealth = (typeof GIT_CONNECTION_HEALTH)[number];
 export const GIT_WEBHOOK_STATUSES = ['active', 'failing', 'missing', 'not_applicable'] as const;
 export type GitWebhookStatus = (typeof GIT_WEBHOOK_STATUSES)[number];
+
+// Webhook sorts in GIT_WEBHOOK_STATUSES order; linked by the first linked project's key.
+export const GIT_REPOSITORY_SORTS = ['name', 'linked', 'webhook', 'last_event'] as const;
+export type GitRepositorySort = (typeof GIT_REPOSITORY_SORTS)[number];
 export const GIT_EVENT_STATUSES = ['pending', 'done', 'ignored', 'failed'] as const;
 export type GitEventStatus = (typeof GIT_EVENT_STATUSES)[number];
 // Why an event ended `failed`, as stored in its `error` and counted in analytics.

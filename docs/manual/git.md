@@ -23,6 +23,10 @@ An Org Admin connects an account once for the whole organisation.
 
 The free plan connects 2 accounts per organisation. See [Limits and billing](./limits-and-billing.md).
 
+Open a connection to see every repository it can read, sortable by name, linked project, webhook
+and last event, and to link any of them to a project. The connection shows the account's display
+name and description as GitHub or GitLab has them; **Re-sync now** reads them again.
+
 A connection reads, never writes: it does not comment on pull requests, set statuses or push.
 
 ### When a connection needs attention
@@ -49,7 +53,8 @@ Because these two settings reach every project the repository serves, turning *E
 or off, or changing *Merged into* for a repository another project also uses, is for an Org Admin.
 
 Linking can read in recent history: the open pull requests and those updated in the last 90 days,
-and the branches whose names mention an issue. The free plan links 10 repositories per project.
+and the branches whose names mention an issue. The free plan links 10 repositories per project. A repository of a disconnected account, or one the
+provider no longer lists, stays linked for its history but does not count.
 
 ## Referencing an issue
 

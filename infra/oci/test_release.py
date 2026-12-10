@@ -146,6 +146,24 @@ class NetworkCleanup(unittest.TestCase):
             transport.open_ingress()
             self.assertEqual(json.loads((Path(folder) / 'oci-deploy/rules.json').read_text()), ['runner'])
 
+    def test_removal_retries_and_removes_only_recorded_rules(self):
+        transport = load('ci-connection')
+        calls = []
+        client = SimpleNamespace(remove_network_security_group_security_rules=
+            lambda *args, **kwargs: calls.append((args, kwargs)))
+        retry = object()
+        oci = SimpleNamespace(retry=SimpleNamespace(DEFAULT_RETRY_STRATEGY=retry), core=SimpleNamespace(
+            models=SimpleNamespace(RemoveNetworkSecurityGroupSecurityRulesDetails=lambda **kwargs: kwargs)))
+        with tempfile.TemporaryDirectory() as folder, patch.dict('sys.modules', {'oci': oci}), \
+                patch.dict('os.environ', {'RUNNER_TEMP': folder, 'OCI_DEPLOY_NSG': 'nsg'}), \
+                patch.object(transport, 'network', return_value=client):
+            state = Path(folder) / 'oci-deploy/rules.json'
+            state.parent.mkdir()
+            state.write_text(json.dumps(['runner']))
+            transport.close_ingress()
+            self.assertFalse(state.exists())
+        self.assertEqual(calls, [(('nsg', {'security_rule_ids': ['runner']}), {'retry_strategy': retry})])
+
 
 if __name__ == '__main__':
     unittest.main()

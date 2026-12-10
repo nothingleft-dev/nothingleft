@@ -1,4 +1,4 @@
-import type { GitAuthKind, GitProviderKind } from '@nothingleft/types';
+import type { GitAccount, GitAuthKind, GitProviderKind } from '@nothingleft/types';
 import type { NormalizedCommit, NormalizedEvent, NormalizedPullRequest, ProviderRepo, RepoRef } from '@git/events';
 import type { GitFetch } from '@git/http';
 
@@ -22,7 +22,7 @@ export interface DeliveryRoute {
 }
 
 export interface ConnectionDescription {
-  account: { login: string; avatar_url: string | null; url: string };
+  account: GitAccount;
   token_expires_at: Date | null;
   /** Whether the token may add webhooks; null when the provider does not say (or registers none). */
   can_manage_webhooks?: boolean | null;

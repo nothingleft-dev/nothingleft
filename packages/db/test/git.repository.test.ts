@@ -211,6 +211,56 @@ describe('gitRepositoriesRepository tenant isolation', () => {
       expect(await repos.unlink(ctxA, projectA, a!.id)).toBe(true);
     });
   });
+
+  test('the per-project count leaves out links of a disconnected account and of a removed repository', async () => {
+    await inRolledBackTx(async tx => {
+      const repos = gitRepositoriesRepository(tx);
+      const connections = gitConnectionsRepository(tx);
+      const { ctxA, alice, connA, projectA } = await seedGit(tx);
+      const old = await connections.insert(ctxA, connection(alice, { account_login: 'acme-old' }));
+      const [live, gone] = await repos.upsertDiscovered(ctxA, connA.id, [repo('1'), repo('2')], at);
+      const [stale] = await repos.upsertDiscovered(ctxA, old.id, [repo('9', 'acme-old/api')], at);
+      for (const r of [live!, gone!, stale!]) await repos.link(ctxA, projectA, r.id, alice, at);
+      expect(await repos.countForProject(ctxA, projectA)).toBe(3);
+
+      await connections.revoke(ctxA, old.id, at);
+      await repos.markRemovedExcept(ctxA, connA.id, ['1'], at);
+      expect(await repos.countForProject(ctxA, projectA)).toBe(1);
+      expect((await repos.listForProject(ctxA, projectA)).length).toBe(3);
+    });
+  });
+
+  test('a connection’s list sorts by name, linked project, webhook and last event, nulls last both ways', async () => {
+    await inRolledBackTx(async tx => {
+      const repos = gitRepositoriesRepository(tx);
+      const { ctxA, alice, connA, projectA } = await seedGit(tx);
+      const [a, b, c] = await repos.upsertDiscovered(
+        ctxA,
+        connA.id,
+        [repo('1', 'acme/a'), repo('2', 'acme/B'), repo('3', 'acme/c')],
+        at,
+      );
+      await repos.update(ctxA, a!.id, { webhook_status: 'failing' }, at);
+      await repos.update(ctxA, b!.id, { webhook_status: 'active' }, at);
+      await repos.update(ctxA, c!.id, { webhook_status: 'missing' }, at);
+      await repos.touch(ctxA, a!.id, new Date('2026-10-01T00:00:00Z'));
+      await repos.touch(ctxA, c!.id, new Date('2026-10-02T00:00:00Z'));
+      await repos.link(ctxA, projectA, b!.id, alice, at);
+      const names = async (sort: { key: 'name' | 'linked' | 'webhook' | 'last_event'; desc: boolean }) =>
+        (await repos.list(ctxA, { connectionIds: [connA.id] }, { limit: 10, offset: 0 }, sort)).rows.map(
+          r => r.full_name,
+        );
+
+      expect(await names({ key: 'name', desc: false })).toEqual(['acme/a', 'acme/B', 'acme/c']);
+      expect(await names({ key: 'name', desc: true })).toEqual(['acme/c', 'acme/B', 'acme/a']);
+      expect(await names({ key: 'linked', desc: false })).toEqual(['acme/B', 'acme/a', 'acme/c']);
+      expect(await names({ key: 'linked', desc: true })).toEqual(['acme/B', 'acme/a', 'acme/c']);
+      expect(await names({ key: 'webhook', desc: false })).toEqual(['acme/B', 'acme/a', 'acme/c']);
+      expect(await names({ key: 'webhook', desc: true })).toEqual(['acme/c', 'acme/a', 'acme/B']);
+      expect(await names({ key: 'last_event', desc: true })).toEqual(['acme/c', 'acme/a', 'acme/B']);
+      expect(await names({ key: 'last_event', desc: false })).toEqual(['acme/a', 'acme/c', 'acme/B']);
+    });
+  });
 });
 
 describe('gitEventsRepository tenant isolation', () => {

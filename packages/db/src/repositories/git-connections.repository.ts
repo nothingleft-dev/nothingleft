@@ -9,6 +9,8 @@ export type GitConnectionPatch = Partial<
   Pick<
     GitConnectionRow,
     | 'account_login'
+    | 'account_name'
+    | 'account_description'
     | 'account_avatar_url'
     | 'account_url'
     | 'token_ciphertext'

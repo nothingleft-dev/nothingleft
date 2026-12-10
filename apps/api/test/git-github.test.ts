@@ -492,16 +492,34 @@ describe('app installation token', () => {
     expect(tokens.minted).toBe(2);
   });
 
-  test('describeConnection reads the installation account with the app assertion', async () => {
+  test('describeConnection reads the installation account with the app assertion, then its profile', async () => {
     const tokens = tokenRoutes('2026-10-20T13:00:00Z');
-    const { github: gh, calls } = provider(tokens.routes);
+    const { github: gh, calls } = provider({
+      ...tokens.routes,
+      [`GET ${API}/app/installations/5001`]: {
+        ...installation,
+        account: { ...installation.account, type: 'Organization' },
+      },
+      [`GET ${API}/orgs/acme-inc`]: { login: 'acme-inc', name: 'Acme Inc', description: 'Tools for builders' },
+    });
     expect(await gh.describeConnection(INSTALLED)).toEqual({
-      account: { login: 'acme-inc', avatar_url: null, url: 'https://github.com/acme-inc' },
+      account: {
+        login: 'acme-inc',
+        name: 'Acme Inc',
+        description: 'Tools for builders',
+        avatar_url: null,
+        url: 'https://github.com/acme-inc',
+      },
       token_expires_at: null,
     });
-    expect(calls).toHaveLength(1);
     expect(calls[0]!.headers.authorization!.split('.')).toHaveLength(3);
-    expect(tokens.minted).toBe(0);
+    expect(calls.at(-1)!.headers.authorization).toBe('Bearer ghs_1');
+  });
+
+  test('an installation profile that cannot be read leaves the name empty', async () => {
+    const tokens = tokenRoutes('2026-10-20T13:00:00Z');
+    const { github: gh } = provider({ ...tokens.routes, [`GET ${API}/users/acme-inc`]: { status: 404 } });
+    expect((await gh.describeConnection(INSTALLED)).account).toMatchObject({ login: 'acme-inc', name: null });
   });
 
   test('without a configured app, an installation cannot authenticate', async () => {
@@ -519,6 +537,8 @@ describe('API with a personal token', () => {
         body: {
           login: 'alex-lee',
           id: 9001,
+          name: 'Alex Lee',
+          bio: '',
           avatar_url: 'https://avatars.example/a',
           html_url: 'https://github.com/alex-lee',
         },
@@ -526,7 +546,13 @@ describe('API with a personal token', () => {
       },
     });
     expect(await gh.describeConnection(MANUAL)).toEqual({
-      account: { login: 'alex-lee', avatar_url: 'https://avatars.example/a', url: 'https://github.com/alex-lee' },
+      account: {
+        login: 'alex-lee',
+        name: 'Alex Lee',
+        description: null,
+        avatar_url: 'https://avatars.example/a',
+        url: 'https://github.com/alex-lee',
+      },
       token_expires_at: new Date('2026-11-20T10:00:00Z'),
     });
     expect(calls[0]!.headers.authorization).toBe('Bearer ghp_manual');

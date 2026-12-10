@@ -3,9 +3,20 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
-import { Copy, Lock, MoreHorizontal, Plus, RefreshCw, ScrollText, Search, Webhook } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Lock,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  ScrollText,
+  Search,
+  Webhook,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import type { GitConnection, GitRepository, GitWebhookStatus } from '@nothingleft/types';
+import type { GitConnection, GitRepository, GitRepositorySort, GitWebhookStatus } from '@nothingleft/types';
 import { Button } from '@components/ui/button';
 import { Input } from '@components/ui/input';
 import { TableSkeleton } from '@components/skeletons';
@@ -45,6 +56,13 @@ const WEBHOOK: Record<GitWebhookStatus, { label: string; hue: Hue }> = {
 
 const COLUMNS = ['', 'w-44', 'w-36', 'w-32', 'w-12'] as const;
 
+interface Sort {
+  key: GitRepositorySort;
+  desc: boolean;
+}
+
+const BY_NAME: Sort = { key: 'name', desc: false };
+
 export function ConnectionRepositories({
   slug,
   connection,
@@ -56,13 +74,23 @@ export function ConnectionRepositories({
 }) {
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);
+  const [sort, setSort] = useState<Sort>(BY_NAME);
   const query = useDebounced(q.trim(), 300);
   const repositories = useGitRepositories(slug, {
     connection: connection.name,
     ...(query ? { q: query } : {}),
+    sort: sort.key,
+    order: sort.desc ? 'desc' : 'asc',
     offset,
   });
+  const sortBy = (key: GitRepositorySort) => {
+    // The newest event first is the useful start; every other column starts ascending.
+    setSort(sort.key === key ? { key, desc: !sort.desc } : { key, desc: key === 'last_event' });
+    setOffset(0);
+  };
   const refresh = useRefreshGitConnection(slug);
+  const projects = useProjects();
+  const projectNames = new Map((projects.data ?? []).map(p => [p.key, p.name]));
   const rows = repositories.data?.data ?? [];
   const total = repositories.data?.meta.pagination?.total ?? rows.length;
   const nothingToSearch = !q && !query && repositories.data !== undefined && total === 0;
@@ -138,11 +166,19 @@ export function ConnectionRepositories({
           <div className="rounded-md border sm:overflow-x-auto">
             <table className="w-full table-fixed text-sm max-sm:block sm:min-w-[720px]">
               <thead className="bg-app text-left text-2xs text-text-secondary max-sm:hidden">
-                <tr>
-                  <th className="h-7 px-3 font-medium">Repository</th>
-                  <th className={cn('px-3 font-medium', COLUMNS[1])}>Linked to</th>
-                  {viaApp ? null : <th className={cn('px-3 font-medium', COLUMNS[2])}>Webhook</th>}
-                  <th className={cn('px-3 font-medium', COLUMNS[3])}>Last event</th>
+                <tr className="h-8">
+                  <SortHeader column="name" label="Repository" sort={sort} onSort={sortBy} />
+                  <SortHeader column="linked" label="Linked to" sort={sort} onSort={sortBy} className={COLUMNS[1]} />
+                  {viaApp ? null : (
+                    <SortHeader column="webhook" label="Webhook" sort={sort} onSort={sortBy} className={COLUMNS[2]} />
+                  )}
+                  <SortHeader
+                    column="last_event"
+                    label="Last event"
+                    sort={sort}
+                    onSort={sortBy}
+                    className={COLUMNS[3]}
+                  />
                   <th className={cn('px-3', COLUMNS[4])} aria-label="Actions" />
                 </tr>
               </thead>
@@ -152,6 +188,7 @@ export function ConnectionRepositories({
                     key={repository.full_name}
                     slug={slug}
                     repository={repository}
+                    projectNames={projectNames}
                     showWebhook={!viaApp}
                     onDeliveries={() => onDeliveries(repository.full_name)}
                   />
@@ -188,6 +225,46 @@ export function ConnectionRepositories({
   );
 }
 
+function SortHeader({
+  column,
+  label,
+  sort,
+  onSort,
+  className,
+}: {
+  column: GitRepositorySort;
+  label: string;
+  sort: Sort;
+  onSort: (column: GitRepositorySort) => void;
+  className?: string;
+}) {
+  const active = sort.key === column;
+  return (
+    <th
+      aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : 'none'}
+      className={cn('px-3 font-medium', className)}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        className={cn(
+          '-mx-1 inline-flex max-w-full items-center gap-1 rounded-xs px-1 py-0.5 hover:bg-hover hover:text-text',
+          active && 'text-text',
+        )}
+      >
+        <span className="truncate">{label}</span>
+        {active ? (
+          sort.desc ? (
+            <ArrowDown aria-hidden className="size-3 flex-none" />
+          ) : (
+            <ArrowUp aria-hidden className="size-3 flex-none" />
+          )
+        ) : null}
+      </button>
+    </th>
+  );
+}
+
 const NONE = (
   <span className="text-xs text-text-muted" title="None">
     –
@@ -197,11 +274,13 @@ const NONE = (
 function RepositoryRow({
   slug,
   repository,
+  projectNames,
   showWebhook,
   onDeliveries,
 }: {
   slug: string;
   repository: GitRepository;
+  projectNames: Map<string, string>;
   showWebhook: boolean;
   onDeliveries: () => void;
 }) {
@@ -238,17 +317,25 @@ function RepositoryRow({
       </td>
       <td className="px-3">
         {repository.projects.length > 0 ? (
-          <span className="flex flex-wrap items-center gap-1">
-            {repository.projects.map(key => (
-              <Link
-                key={key}
-                href={`/projects/${key}/settings?tab=repositories` as Route}
-                aria-label={`${key} repository settings`}
-                className="inline-flex h-5 items-center rounded-sm border px-1 font-mono text-2xs leading-4 text-text-secondary hover:border-border-strong hover:text-text"
-              >
-                {key}
-              </Link>
-            ))}
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
+            {repository.projects.map(key => {
+              const name = projectNames.get(key);
+              const alone = repository.projects.length === 1 && !repository.match_all_projects;
+              return (
+                <Link
+                  key={key}
+                  href={`/projects/${key}/settings?tab=repositories` as Route}
+                  aria-label={`${name ?? key} repository settings`}
+                  title={name}
+                  className="group/project inline-flex min-w-0 items-center gap-1.5 text-xs text-text-secondary hover:text-text"
+                >
+                  <span className="inline-flex h-5 flex-none items-center rounded-sm border px-1 font-mono text-2xs leading-4 group-hover/project:border-border-strong">
+                    {key}
+                  </span>
+                  {alone && name ? <span className="truncate">{name}</span> : null}
+                </Link>
+              );
+            })}
             {repository.match_all_projects ? (
               <Tooltip>
                 <TooltipTrigger asChild>
