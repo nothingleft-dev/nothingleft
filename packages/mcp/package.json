@@ -13,11 +13,11 @@
     "docs:tools": "bun scripts/tool-reference.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.1.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@nothingleft/format": "workspace:*",
     "@nothingleft/i18n": "workspace:*",
     "@nothingleft/types": "workspace:*",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nothingleft/config": "workspace:*"

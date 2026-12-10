@@ -1,4 +1,5 @@
 import { defineConfig, envField } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { sitemapEntry } from './src/data/sitemap-config.mjs';
@@ -29,8 +30,10 @@ export default defineConfig({
     },
   },
   markdown: {
-    remarkPlugins: [remarkDocLinks],
-    rehypePlugins: [rehypeDropTitle, rehypeWrapTables],
+    processor: unified({
+      remarkPlugins: [remarkDocLinks],
+      rehypePlugins: [rehypeDropTitle, rehypeWrapTables],
+    }),
     // Shiki's css-variables theme leaves every colour to the site's tokens.
     shikiConfig: { theme: 'css-variables' },
   },

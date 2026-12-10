@@ -180,6 +180,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx next typegen
         working-directory: apps/web
+      - run: bunx astro sync
+        working-directory: apps/marketing
       # Only the compiler is swapped: apps/api tests use the typescript@~5 compiler API, which 7.x drops.
       - name: tsc@next in every workspace
         run: |
