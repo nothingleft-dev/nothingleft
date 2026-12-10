@@ -17,7 +17,7 @@ import type {
   GitWebhookEventDetail,
   ProjectRepository,
 } from '@nothingleft/types';
-import { GitProviderKindSchema, type GitProviderKind } from '@nothingleft/types';
+import { GIT_REPOSITORY_SORTS, GitProviderKindSchema, type GitProviderKind } from '@nothingleft/types';
 import * as arg from '../args.ts';
 import { path } from '../api.ts';
 import { ANY_SCOPE, defineTool, type ToolContext } from '../tool.ts';
@@ -99,7 +99,7 @@ export const listGitConnections = defineTool({
           ? table(
               ['Connection', 'Health', 'Repositories', 'Linked', 'Last delivery'],
               connections.map(c => [
-                code(c.name),
+                c.account.name ? `${code(c.name)} ${c.account.name}` : code(c.name),
                 HEALTH[c.health] +
                   (c.repositories.webhooks_missing ? ` · ${c.repositories.webhooks_missing} webhooks missing` : ''),
                 String(c.repositories.known),
@@ -169,6 +169,11 @@ export const listRepositories = defineTool({
     connection: connectionArg.optional(),
     q: z.string().trim().max(200).optional().describe('Part of the repository name.'),
     linked: z.boolean().optional().describe('Only repositories linked to some project (true) or to none (false).'),
+    sort: z
+      .enum(GIT_REPOSITORY_SORTS)
+      .optional()
+      .describe('Order of the connected repositories: name (default), linked project, webhook state or last event.'),
+    order: z.enum(['asc', 'desc']).optional().describe('Ascending by default.'),
     org: arg.org,
     limit: arg.limit,
     offset: arg.offset,
@@ -206,6 +211,8 @@ export const listRepositories = defineTool({
     if (args.connection) query['connection'] = args.connection;
     if (args.q) query['q'] = args.q;
     if (args.linked !== undefined) query['linked'] = String(args.linked);
+    if (args.sort) query['sort'] = args.sort;
+    if (args.order) query['order'] = args.order;
     const { data, pagination } = await ctx.api.get<GitRepository[]>(
       path`/v1/organizations/${org.slug}/git/repositories`,
       {

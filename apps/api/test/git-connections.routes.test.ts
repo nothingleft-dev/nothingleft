@@ -242,6 +242,18 @@ describe('repositories', () => {
     expect(byConnection.json().data.map((r: { full_name: string }) => r.full_name)).toEqual(['acme/api']);
   });
 
+  test('the list sorts by a column in either order; an unknown column is refused', async () => {
+    const names = async (query: string) =>
+      (await w.call(w.admin, 'GET', `${repositories()}?${query}`))
+        .json()
+        .data.map((r: { full_name: string }) => r.full_name);
+    const ascending = await names('sort=name');
+    expect(ascending).toHaveLength(2);
+    expect(await names('sort=name&order=desc')).toEqual([...ascending].reverse());
+    const bad = await w.call(w.admin, 'GET', `${repositories()}?sort=stars`);
+    expect(bad.statusCode).toBe(400);
+  });
+
   test('linking a GitLab repository registers our hook; a second link is refused', async () => {
     const url = `/v1/projects/${KEY}/repositories/acme%2Fapi`;
     expect((await w.call(w.contributor, 'PUT', url, {})).statusCode).toBe(403);

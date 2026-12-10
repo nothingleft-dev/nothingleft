@@ -140,7 +140,7 @@ export function IntegrationsTab({ organization }: { organization: Organization }
   const connectDescription =
     limit === null
       ? 'Connect as many GitHub and GitLab accounts as you need.'
-      : `${planLabel} allows ${count(limit, 'connection')}. Each GitHub or GitLab account you connect is one.`;
+      : `${planLabel} allows ${count(limit, 'connection')}, ${live.length} in use. Each GitHub or GitLab account you connect is one.`;
 
   // The list decides the height of everything under it, so the tab appears in one piece.
   if (connections.isPending) {
@@ -205,9 +205,9 @@ export function IntegrationsTab({ organization }: { organization: Organization }
             The providers could not be loaded.
           </LoadError>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <ul className="divide-y divide-border-subtle rounded-md border">
             {providers.data.map(provider => (
-              <ProviderCard
+              <ProviderRow
                 key={provider.kind}
                 slug={slug}
                 provider={provider}
@@ -215,7 +215,7 @@ export function IntegrationsTab({ organization }: { organization: Organization }
                 onConnect={setConnecting}
               />
             ))}
-          </div>
+          </ul>
         )}
       </SettingsSection>
 
@@ -491,10 +491,12 @@ function ConnectionRow({
             onClick={onOpen}
             className="min-w-0 text-left font-medium [overflow-wrap:anywhere] group-hover/row:underline after:absolute after:inset-0 focus-visible:shadow-none focus-visible:after:shadow-(--focus-ring)"
           >
-            {connection.account.login}
+            {accountTitle(connection)}
           </button>
           <span className="text-xs text-text-secondary">
-            {providerLabel(connection.provider)} · {AUTH_KIND[connection.auth_kind]}
+            {[accountSubtitle(connection), providerLabel(connection.provider), AUTH_KIND[connection.auth_kind]]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
           <HealthChip connection={connection} />
         </span>
@@ -517,6 +519,16 @@ function ConnectionRow({
       </div>
     </li>
   );
+}
+
+function accountTitle(connection: GitConnection): string {
+  return connection.account.name ?? connection.account.login;
+}
+
+/** The path under the display name; with no display name the title already is the path. */
+function accountSubtitle(connection: GitConnection): string | null {
+  const { name, login } = connection.account;
+  return name && name.toLowerCase() !== login.toLowerCase() ? login : null;
 }
 
 function ConnectionMark({ connection }: { connection: GitConnection }) {
@@ -672,7 +684,7 @@ function ConnectionMenu({
   );
 }
 
-function ProviderCard({
+function ProviderRow({
   slug,
   provider,
   blocked,
@@ -691,19 +703,32 @@ function ProviderCard({
   const description =
     provider.kind === 'github'
       ? app
-        ? 'Install the app on a GitHub organisation or account and choose the repositories it may read.'
+        ? 'Install the app on an organisation or account and choose the repositories it may read.'
         : 'The GitHub App isn’t set up on this server, so add a webhook to each repository. A token is optional.'
-      : 'A group or project access token. Works with gitlab.com and with a self-managed GitLab at its own address.';
+      : 'A group or project access token, on gitlab.com or a self-managed GitLab.';
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border p-4">
-      <div className="flex items-center gap-2 font-medium">
+    <li className="flex items-center gap-3 px-3 py-2.5 max-sm:flex-col max-sm:items-start">
+      <span className="grid size-8 flex-none place-items-center rounded-md border bg-app text-text-secondary max-sm:hidden">
         <ProviderGlyph provider={provider.kind} className="size-icon" />
-        {provider.label}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">{provider.label}</span>
+        <span className="text-xs text-pretty text-text-secondary">{description}</span>
+        {start.isError ? <span className="text-xs text-danger-fg">{start.error.message}</span> : null}
       </div>
-      <p className="text-sm text-pretty text-text-secondary">{description}</p>
-      {start.isError ? <p className="text-xs text-danger-fg">{start.error.message}</p> : null}
-      <div className="mt-auto flex flex-wrap items-center gap-2">
+      <div className="flex flex-none items-center gap-1">
+        {app && manual ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-text-secondary"
+            disabled={blocked}
+            onClick={() => onConnect({ provider, mode: 'manual' })}
+          >
+            Use a webhook instead
+          </Button>
+        ) : null}
         {app ? (
           <PendingButton
             size="sm"
@@ -729,43 +754,24 @@ function ProviderCard({
             Connect {provider.label}
           </Button>
         )}
-        {app && manual ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-text-secondary"
-            disabled={blocked}
-            onClick={() => onConnect({ provider, mode: 'manual' })}
-          >
-            Use a webhook instead
-          </Button>
-        ) : null}
       </div>
-    </div>
+    </li>
   );
 }
 
 function ProvidersSkeleton() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2" role="status" aria-label="Loading providers">
-      <ProviderCardSkeleton />
-      <ProviderCardSkeleton />
-    </div>
-  );
-}
-
-function ProviderCardSkeleton() {
-  return (
-    <div className="flex flex-col gap-3 rounded-md border p-4" aria-hidden>
-      <div className="flex h-5 items-center gap-2">
-        <Skeleton className="size-icon rounded-full" />
-        <Skeleton className="h-3 w-16" />
-      </div>
-      <div className="flex h-10 flex-col justify-center gap-2">
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-2/3" />
-      </div>
-      <Skeleton className="h-8 w-32" />
+    <div className="divide-y divide-border-subtle rounded-md border" role="status" aria-label="Loading providers">
+      {[0, 1].map(i => (
+        <div key={i} className="flex items-center gap-3 px-3 py-2.5" aria-hidden>
+          <Skeleton className="size-8 rounded-md" />
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-80 max-w-full" />
+          </div>
+          <Skeleton className="h-8 w-32" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -786,7 +792,13 @@ function ConnectionDetail({
   const [confirm, setConfirm] = useState<MenuConfirm | null>(null);
   const fix = fixFor(connection);
   const level = severityOf(connection);
-  const meta: ReactNode[] = [providerLabel(connection.provider), AUTH_KIND[connection.auth_kind], connection.base_url];
+  const subtitle = accountSubtitle(connection);
+  const meta: ReactNode[] = [
+    ...(subtitle ? [subtitle] : []),
+    providerLabel(connection.provider),
+    AUTH_KIND[connection.auth_kind],
+    connection.base_url,
+  ];
   if (connection.created_by) {
     meta.push(
       <span key="by">
@@ -812,11 +824,16 @@ function ConnectionDetail({
                 rel="noreferrer noopener"
                 className="min-w-0 text-md leading-7 font-semibold [overflow-wrap:anywhere] hover:underline"
               >
-                {connection.account.login}
+                {accountTitle(connection)}
               </a>
               <HealthChip connection={connection} />
             </div>
             <Separated parts={meta} className="text-xs text-text-secondary" />
+            {connection.account.description ? (
+              <p className="line-clamp-2 max-w-[80ch] text-sm text-pretty text-text-secondary">
+                {connection.account.description}
+              </p>
+            ) : null}
             {connection.auth_kind === 'manual' && !connection.has_token ? (
               <p className="text-xs text-text-secondary">
                 No token: pull request commits and recent history are not read. Inherited links and backfill are off.
@@ -938,7 +955,12 @@ function MemberIdentities({ slug, identities }: { slug: string; identities: UseQ
                   </td>
                   <td className="px-3 text-right">
                     {identity.verified_by === 'claim' ? (
-                      <Button variant="outline" size="xs" onClick={() => setRemoving(identity)}>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className="text-text-secondary"
+                        onClick={() => setRemoving(identity)}
+                      >
                         Remove
                       </Button>
                     ) : null}

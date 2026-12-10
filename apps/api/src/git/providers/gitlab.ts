@@ -563,10 +563,20 @@ export function gitlabProvider(deps: ProviderDeps): GitProvider {
       const shared = namespaces.size === 1 ? [...namespaces][0] : undefined;
       const login = shared ?? cap(str(user.username), TEXT_CAPS.name);
       let avatar = capOrNull(str(user.avatar_url), TEXT_CAPS.url);
+      let name = shared ? null : capOrNull(str(user.name), TEXT_CAPS.name);
+      let description = shared ? null : capOrNull(str(user.bio), TEXT_CAPS.title);
       if (shared) {
         try {
           const namespace = await get<Json>(auth, `/namespaces/${encodeURIComponent(shared)}`);
           avatar = capOrNull(str(namespace.avatar_url), TEXT_CAPS.url) ?? avatar;
+          name = capOrNull(str(namespace.name), TEXT_CAPS.name);
+          // A namespace carries no description; its group does.
+          if (namespace.kind === 'group') {
+            const group = await orNull(
+              get<Json>(auth, `/groups/${encodeURIComponent(shared)}`, { with_projects: 'false' }),
+            );
+            description = capOrNull(str(group?.description), TEXT_CAPS.title);
+          }
         } catch (err) {
           if (err instanceof GitProviderError && err.reason === 'token_invalid') throw err;
         }
@@ -574,7 +584,7 @@ export function gitlabProvider(deps: ProviderDeps): GitProvider {
       // `read_api` lists projects but cannot add hooks; `api` can. Older instances do not describe the token.
       const scopes = Array.isArray(token?.scopes) ? (token.scopes as unknown[]).map(String) : null;
       return {
-        account: { login, avatar_url: avatar, url: `${trimSlash(auth.base_url)}/${login}` },
+        account: { login, name, description, avatar_url: avatar, url: `${trimSlash(auth.base_url)}/${login}` },
         token_expires_at: expiryDate(token?.expires_at),
         can_manage_webhooks: scopes ? scopes.includes('api') : null,
       };

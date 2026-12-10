@@ -470,9 +470,18 @@ function tokenExpiry(value: string | null): Date | null {
   return Number.isNaN(time) ? null : new Date(time);
 }
 
+function profile(v: unknown) {
+  return {
+    name: capOrNull(str(at(v, 'name')), TEXT_CAPS.name),
+    // An organisation has a description; a person, a bio.
+    description: capOrNull(str(at(v, 'description')) ?? str(at(v, 'bio')), TEXT_CAPS.title),
+  };
+}
+
 function account(v: unknown) {
   return {
     login: cap(need(str(at(v, 'login'))), TEXT_CAPS.name),
+    ...profile(v),
     avatar_url: capOrNull(str(at(v, 'avatar_url')), TEXT_CAPS.url),
     url: cap(str(at(v, 'html_url')), TEXT_CAPS.url),
   };
@@ -698,7 +707,14 @@ export function githubProvider(deps: ProviderDeps & { app: GitHubAppConfig | nul
           `${apiBase(auth.base_url)}/app/installations/${encodeURIComponent(auth.installation_id)}`,
           { headers: { ...API_HEADERS, authorization: `Bearer ${appAssertion(app)}` } },
         );
-        return { account: parseOne(() => account(at(res.data, 'account'))), token_expires_at: null };
+        const installed = parseOne(() => account(at(res.data, 'account')));
+        // The installation names only the login; the profile has the display name and description.
+        const kind = at(at(res.data, 'account'), 'type') === 'Organization' ? 'orgs' : 'users';
+        const details = await get<unknown>(auth, `/${kind}/${encodeURIComponent(installed.login)}`).catch(() => null);
+        return {
+          account: details ? { ...installed, ...profile(details.data) } : installed,
+          token_expires_at: null,
+        };
       }
       const res = await get<unknown>(auth, '/user');
       return {

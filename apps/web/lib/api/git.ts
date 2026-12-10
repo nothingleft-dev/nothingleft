@@ -9,6 +9,7 @@ import type {
   GitProviderInfo,
   GitPullRequestDetail,
   GitRepository,
+  GitRepositorySort,
   GitWebhookEvent,
   GitWebhookEventDetail,
   IssueDevelopment,
@@ -60,6 +61,8 @@ export interface GitRepositoriesFilter {
   q?: string;
   linked?: 'true' | 'false';
   project?: string;
+  sort?: GitRepositorySort;
+  order?: 'asc' | 'desc';
   limit?: number;
   offset?: number;
 }

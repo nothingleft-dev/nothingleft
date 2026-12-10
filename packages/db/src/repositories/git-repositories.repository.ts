@@ -1,6 +1,8 @@
 import { and, asc, eq, exists, inArray, isNotNull, isNull, not, notInArray, sql, type SQL } from 'drizzle-orm';
+import { GIT_WEBHOOK_STATUSES, type GitRepositorySort } from '@nothingleft/types';
 import type { Queryable } from '../client.ts';
 import {
+  git_connections,
   git_repositories,
   project_repositories,
   projects,
@@ -41,6 +43,11 @@ export interface GitRepositoryFilter {
   includeRemoved?: boolean;
 }
 
+export interface GitRepositoryOrder {
+  key: GitRepositorySort;
+  desc: boolean;
+}
+
 export interface RepositoryCounts {
   connection_id: number;
   known: number;
@@ -71,6 +78,40 @@ export function gitRepositoriesRepository(db: Queryable) {
     if (filter.linked !== undefined) parts.push(filter.linked ? isLinked(ctx) : not(isLinked(ctx)));
     if (!filter.includeRemoved) parts.push(isNull(git_repositories.removed_at));
     return and(...parts)!;
+  }
+
+  function ordered(ctx: TenantContext, order: GitRepositoryOrder): SQL[] {
+    const byName = sql`lower(${git_repositories.full_name})`;
+    const direction = order.desc ? sql`desc` : sql`asc`;
+    const nullsLast = (value: SQL) => sql`${value} ${direction} nulls last`;
+    const key = {
+      name: () => sql`${byName} ${direction}`,
+      linked: () =>
+        nullsLast(
+          sql`(${db
+            .select({ key: sql`min(${projects.key})` })
+            .from(project_repositories)
+            .innerJoin(
+              projects,
+              and(eq(projects.id, project_repositories.project_id), eq(projects.org_id, project_repositories.org_id)),
+            )
+            .where(
+              and(
+                eq(project_repositories.org_id, ctx.orgId),
+                eq(project_repositories.repository_id, git_repositories.id),
+              ),
+            )})`,
+        ),
+      webhook: () =>
+        nullsLast(
+          sql`array_position(array[${sql.join(
+            GIT_WEBHOOK_STATUSES.map(status => sql`${status}`),
+            sql`, `,
+          )}]::text[], ${git_repositories.webhook_status})`,
+        ),
+      last_event: () => nullsLast(sql`${git_repositories.last_event_at}`),
+    }[order.key]();
+    return [key, byName, asc(git_repositories.id)];
   }
 
   return {
@@ -183,6 +224,7 @@ export function gitRepositoriesRepository(db: Queryable) {
       ctx: TenantContext,
       filter: GitRepositoryFilter,
       page: { limit: number; offset: number },
+      order: GitRepositoryOrder = { key: 'name', desc: false },
     ): Promise<{ rows: GitRepositoryRow[]; total: number }> {
       const where = filtered(ctx, filter);
       const [rows, [total]] = await Promise.all([
@@ -190,7 +232,7 @@ export function gitRepositoriesRepository(db: Queryable) {
           .select()
           .from(git_repositories)
           .where(where)
-          .orderBy(sql`lower(${git_repositories.full_name})`, asc(git_repositories.id))
+          .orderBy(...ordered(ctx, order))
           .limit(page.limit)
           .offset(page.offset),
         db
@@ -292,11 +334,33 @@ export function gitRepositoriesRepository(db: Queryable) {
       return rows.map(r => ({ ...r.repo, linked_by: r.linked_by, linked_at: r.linked_at }));
     },
 
+    /** The plan limit's count: a disconnected account's or a removed repository's link frees its place. */
     async countForProject(ctx: TenantContext, projectId: number): Promise<number> {
       const [row] = await db
         .select({ n: sql<number>`count(*)::int` })
         .from(project_repositories)
-        .where(and(eq(project_repositories.org_id, ctx.orgId), eq(project_repositories.project_id, projectId)));
+        .innerJoin(
+          git_repositories,
+          and(
+            eq(git_repositories.id, project_repositories.repository_id),
+            eq(git_repositories.org_id, project_repositories.org_id),
+          ),
+        )
+        .innerJoin(
+          git_connections,
+          and(
+            eq(git_connections.id, git_repositories.connection_id),
+            eq(git_connections.org_id, git_repositories.org_id),
+          ),
+        )
+        .where(
+          and(
+            eq(project_repositories.org_id, ctx.orgId),
+            eq(project_repositories.project_id, projectId),
+            isNull(git_repositories.removed_at),
+            isNull(git_connections.revoked_at),
+          ),
+        );
       return row?.n ?? 0;
     },
 

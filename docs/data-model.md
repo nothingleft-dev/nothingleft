@@ -2275,6 +2275,8 @@ git_connections(
   auth_kind text CHECK in ('app_installation','token','manual'),
   installation_id text NULL,            -- an app installation
   account_login text, account_avatar_url text NULL, account_url text,
+  account_name text NULL,               -- the provider's display name (a group's `Acme Corp` over `acme`)
+  account_description text NULL,        -- a group's or organisation's description, a person's bio
   token_ciphertext text NULL,           -- sealed, purpose git_connection
   hook_id_hash bytea NULL UNIQUE,       -- SHA-256 of the hook URL's id
   hook_secret_ciphertext text NULL,     -- sealed {hook_id, secret}, purpose git_hook; a hook the server
@@ -2341,7 +2343,8 @@ refuses a kind the registry lacks. Adding a provider is one module and one entry
 
 **A connection is never deleted.** Disconnecting stamps `revoked_at`, sets `status: revoked`
 and nulls the token, the hook hash and the hook secret; the row, its repositories and their
-links stay so history keeps its attribution. An app uninstalled at the provider is revoked the
+links stay so history keeps its attribution. Those links no longer count toward a plan's
+repositories per project, nor do links to a repository the provider no longer lists. An app uninstalled at the provider is revoked the
 same way with `last_error: uninstalled`. The two partial keys therefore cover live rows only: a
 reinstalled app or a reconnected account gets a new row.
 

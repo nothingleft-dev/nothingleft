@@ -20,6 +20,7 @@ import {
   GIT_MERGE_BASE_BRANCHES_MAX,
   GIT_PAGE_DEFAULT,
   GIT_PAGE_MAX,
+  GIT_REPOSITORY_SORTS,
   GIT_WEBHOOK_STATUSES,
 } from './constants.ts';
 import { MemberRefSchema } from './organizations.ts';
@@ -49,6 +50,9 @@ export type GitProviderInfo = z.infer<typeof GitProviderInfoSchema>;
 
 export const GitAccountSchema = z.object({
   login: z.string(),
+  // The display name and description the provider shows (a group's `AcmeCorp` over its path `acme`).
+  name: z.string().nullable(),
+  description: z.string().nullable(),
   avatar_url: z.string().nullable(),
   url: z.string(),
 });
@@ -198,6 +202,8 @@ export const GitRepositoriesQuerySchema = z.object({
   linked: z.enum(['true', 'false']).optional(),
   // Required for a Project Admin who is not an Org Admin: the project the picker links into.
   project: z.string().trim().min(1).max(20).optional(),
+  sort: z.enum(GIT_REPOSITORY_SORTS).default('name'),
+  order: z.enum(['asc', 'desc']).default('asc'),
   ...PageSchema,
 });
 export type GitRepositoriesQuery = z.infer<typeof GitRepositoriesQuerySchema>;

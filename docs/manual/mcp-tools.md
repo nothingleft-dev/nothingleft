@@ -1352,6 +1352,8 @@ With `project`: the repositories linked to it. With `available: true` or no proj
 | `connection` | string |  | Connection name, e.g. "github:acme-inc". |
 | `q` | string |  | Part of the repository name. |
 | `linked` | boolean |  | Only repositories linked to some project (true) or to none (false). |
+| `sort` | `name` · `linked` · `webhook` · `last_event` |  | Order of the connected repositories: name (default), linked project, webhook state or last event. |
+| `order` | `asc` · `desc` |  | Ascending by default. |
 | `org` | string |  |  |
 | `limit` | number |  | 1–50, default 20. |
 | `offset` | number |  | Rows to skip. Default 0. |

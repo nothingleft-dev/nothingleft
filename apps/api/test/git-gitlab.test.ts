@@ -778,17 +778,30 @@ describe('API', () => {
 });
 
 describe('describeConnection', () => {
-  const user = { id: 9001, username: 'alex-lee', avatar_url: 'https://gitlab.com/avatar/alex.png' };
+  const user = { id: 9001, username: 'alex-lee', name: 'Alex Lee', avatar_url: 'https://gitlab.com/avatar/alex.png' };
 
   test('names the group every project shares, with its avatar and the token expiry', async () => {
     const { provider, calls } = setup({
       [`GET ${API}/personal_access_tokens/self`]: { id: 1, expires_at: '2026-12-31', scopes: ['read_api'] },
       [`GET ${API}/user`]: user,
       [`GET ${API}/projects`]: [project(202, 'acme/api'), project(203, 'acme/platform/web')],
-      [`GET ${API}/namespaces/acme`]: { id: 50, full_path: 'acme', avatar_url: 'https://gitlab.com/avatar/acme.png' },
+      [`GET ${API}/namespaces/acme`]: {
+        id: 50,
+        kind: 'group',
+        name: 'Acme Corp',
+        full_path: 'acme',
+        avatar_url: 'https://gitlab.com/avatar/acme.png',
+      },
+      [`GET ${API}/groups/acme`]: { id: 50, name: 'Acme Corp', description: 'Everything Acme ships' },
     });
     expect(await provider.describeConnection(auth)).toEqual({
-      account: { login: 'acme', avatar_url: 'https://gitlab.com/avatar/acme.png', url: 'https://gitlab.com/acme' },
+      account: {
+        login: 'acme',
+        name: 'Acme Corp',
+        description: 'Everything Acme ships',
+        avatar_url: 'https://gitlab.com/avatar/acme.png',
+        url: 'https://gitlab.com/acme',
+      },
       token_expires_at: new Date('2026-12-31T00:00:00Z'),
       // `read_api` reads but cannot add the webhooks the server registers.
       can_manage_webhooks: false,
@@ -805,6 +818,8 @@ describe('describeConnection', () => {
     expect(await provider.describeConnection({ ...auth, base_url: 'https://git.acme.example/' })).toEqual({
       account: {
         login: 'alex-lee',
+        name: 'Alex Lee',
+        description: null,
         avatar_url: 'https://gitlab.com/avatar/alex.png',
         url: 'https://git.acme.example/alex-lee',
       },
@@ -826,6 +841,8 @@ describe('describeConnection', () => {
     const described = await provider.describeConnection(auth);
     expect(described.account).toEqual({
       login: 'acme',
+      name: null,
+      description: null,
       avatar_url: 'https://gitlab.com/avatar/alex.png',
       url: 'https://gitlab.com/acme',
     });
