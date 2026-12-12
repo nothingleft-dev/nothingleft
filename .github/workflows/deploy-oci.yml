@@ -13,9 +13,9 @@ on:
         options: [deploy, rollback]
         default: deploy
       migration_mode:
-        description: Expand acknowledges schema/job compatibility with the previous release
+        description: Expand acknowledges schema/job compatibility with the previous release; runtime acknowledges a Bun or pg-boss version change
         type: choice
-        options: [none, expand]
+        options: [none, expand, runtime]
         default: none
       rollback_release:
         description: Installed 40-character release SHA (rollback only)

@@ -103,7 +103,7 @@ if __name__ == '__main__':
     parser.add_argument('action', choices=['open', 'close', 'upload', 'config', 'deploy', 'rollback'])
     parser.add_argument('--release')
     parser.add_argument('--archive')
-    parser.add_argument('--migration-mode', choices=['none', 'expand'], default='none')
+    parser.add_argument('--migration-mode', choices=['none', 'expand', 'runtime'], default='none')
     args = parser.parse_args()
     if args.action == 'open':
         open_ingress()

@@ -95,6 +95,20 @@ class ReleaseSafety(unittest.TestCase):
         self.assertTrue(migration_policy(old, new, 'expand'))
         with self.assertRaises(ValueError):
             migration_policy(old, {**new, 'pg_boss': '13'}, 'expand')
+        with self.assertRaises(ValueError):
+            migration_policy(old, old, 'contract')
+
+    def test_runtime_change_needs_runtime_mode_and_no_migrations(self):
+        old = {'bun': '1.4.2', 'pg_boss': '12.33.4', 'migrations': 'a'}
+        for candidate in ({**old, 'bun': '1.4.5'}, {**old, 'pg_boss': '12.41.0'}):
+            for mode in ('none', 'expand'):
+                with self.assertRaises(ValueError):
+                    migration_policy(old, candidate, mode)
+            self.assertFalse(migration_policy(old, candidate, 'runtime'))
+            self.assertFalse(migration_policy(candidate, old, 'runtime'))
+            with self.assertRaises(ValueError):
+                migration_policy(old, {**candidate, 'migrations': 'b'}, 'runtime')
+        self.assertFalse(migration_policy(old, old, 'runtime'))
 
     def test_sha_prevents_command_injection(self):
         self.assertEqual(validate_id('a' * 40), 'a' * 40)
