@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
   type UIEvent,
+  type WheelEvent,
 } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
@@ -254,6 +255,20 @@ const cellUnderCard: CollisionDetection = args => {
   return hits.length > 0 ? hits : rectIntersection(args);
 };
 
+function useHeight(ref: RefObject<HTMLElement | null>) {
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setHeight(el.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return height;
+}
+
 export function BoardPage({ projectKey, boardSlug, sprint, base }: BoardPageProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -280,6 +295,8 @@ export function BoardPage({ projectKey, boardSlug, sprint, base }: BoardPageProp
   const boards = useBoards(projectKey);
   const [starting, setStarting] = useState<Sprint | null>(null);
   const [finishing, setFinishing] = useState<Sprint | null>(null);
+  const filterBar = useRef<HTMLDivElement>(null);
+  const filterHeight = useHeight(filterBar);
 
   const problem = useMemo<QueryProblem | null>(() => {
     const error = view.error;
@@ -323,7 +340,10 @@ export function BoardPage({ projectKey, boardSlug, sprint, base }: BoardPageProp
   const standIn = failed || (data !== undefined && !current && !openIssues);
 
   return (
-    <div className="flex h-[calc(100dvh-var(--topbar)-40px)] min-h-[480px] flex-col gap-3">
+    <div
+      className="flex min-h-[calc(100dvh-var(--topbar)-40px)] flex-col gap-3"
+      style={{ ['--board-filter' as string]: `${filterHeight}px` }}
+    >
       <div className="flex items-center gap-x-4">
         <PageTitle>Board</PageTitle>
         <BoardSwitcher
@@ -396,9 +416,12 @@ export function BoardPage({ projectKey, boardSlug, sprint, base }: BoardPageProp
         ) : null}
       </div>
 
-      {/* With no cards to filter the bar keeps its place, out of reach, so the board's frame never moves. */}
-      <div inert={standIn} className={cn(standIn && 'opacity-50 [&_input]:cursor-default')}>
-        <QueryBar value={q} onCommit={commit} problem={problem} placeholder="Filter cards · assignee: me type: Bug" />
+      {/* Its padding stands in for the gaps around it, so the cards scroll out of sight before they reach it. */}
+      <div ref={filterBar} className="sticky top-0 z-20 -my-3 bg-background py-3">
+        {/* With no cards to filter the bar keeps its place, out of reach, so the board's frame never moves. */}
+        <div inert={standIn} className={cn(standIn && 'opacity-50 [&_input]:cursor-default')}>
+          <QueryBar value={q} onCommit={commit} problem={problem} placeholder="Filter cards · assignee: me type: Bug" />
+        </div>
       </div>
 
       {data && data.unmapped.length > 0 ? (
@@ -753,9 +776,9 @@ function laneHint(board: Board): string {
  * The columns past the right edge, from the one the rail names: the first wholly out of sight, or the
  * cut one when every other column fits.
  */
-function columnsToReveal(el: HTMLElement): HTMLElement[] {
+function columnsToReveal(el: HTMLElement, strip: HTMLElement): HTMLElement[] {
   const right = el.scrollLeft + el.clientWidth;
-  const past = [...el.querySelectorAll<HTMLElement>('[data-column-header]')].filter(
+  const past = [...strip.querySelectorAll<HTMLElement>('[data-column-header]')].filter(
     h => h.offsetLeft + h.offsetWidth > right + 1,
   );
   const hidden = past.findIndex(h => h.offsetLeft >= right - 1);
@@ -777,15 +800,18 @@ interface BoardEdges {
   room: number | null;
 }
 
-function measureEdges(el: HTMLElement): BoardEdges {
+function measureEdges(el: HTMLElement, strip: HTMLElement): BoardEdges {
   const right = el.scrollLeft + el.clientWidth;
   const rail = el.parentElement?.querySelector<HTMLElement>('[data-overflow-rail]');
   return {
     left: el.scrollLeft > 0,
-    cut: [...el.querySelectorAll<HTMLElement>('[data-column-header]')].some(
+    cut: [...strip.querySelectorAll<HTMLElement>('[data-column-header]')].some(
       h => h.offsetLeft < right - 1 && h.offsetLeft + h.offsetWidth > right + 1,
     ),
-    hidden: columnsToReveal(el).map(h => ({ name: h.dataset.columnHeader ?? '', count: h.dataset.columnCount ?? '' })),
+    hidden: columnsToReveal(el, strip).map(h => ({
+      name: h.dataset.columnHeader ?? '',
+      count: h.dataset.columnCount ?? '',
+    })),
     room: el.clientWidth + (rail?.offsetWidth ?? 0),
   };
 }
@@ -794,31 +820,49 @@ const hiddenKey = (hidden: readonly HiddenColumn[]) => hidden.map(c => c.name + 
 const sameEdges = (a: BoardEdges, b: BoardEdges) =>
   a.left === b.left && a.cut === b.cut && a.room === b.room && hiddenKey(a.hidden) === hiddenKey(b.hidden);
 
-function useOverflowColumns(scroller: RefObject<HTMLDivElement | null>) {
+/**
+ * The cards scroll sideways in `scroller`; the column headers sit in `strip`, outside it, so they can
+ * stick to the top of the page, and follow its sideways scroll.
+ */
+function useOverflowColumns(scroller: RefObject<HTMLDivElement | null>, strip: RefObject<HTMLDivElement | null>) {
   const [edges, setEdges] = useState<BoardEdges>({ left: false, cut: false, hidden: [], room: null });
-  const read = useCallback((el: HTMLElement) => {
-    const next = measureEdges(el);
+  const read = useCallback((el: HTMLElement, headers: HTMLElement) => {
+    headers.scrollTo({ left: el.scrollLeft });
+    const next = measureEdges(el, headers);
     setEdges(e => (sameEdges(e, next) ? e : next));
   }, []);
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el) return;
+    const headers = strip.current;
+    if (!el || !headers) return;
     // Once before the first paint too: columns sized a frame late are seen moving.
-    const measure = () => read(el);
+    const measure = () => read(el, headers);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
-  }, [scroller, read]);
+  }, [scroller, strip, read]);
   const revealNext = () => {
     const el = scroller.current;
-    const next = el ? columnsToReveal(el)[0] : undefined;
+    const next = el && strip.current ? columnsToReveal(el, strip.current)[0] : undefined;
     if (el && next)
       el.scrollBy({ left: next.offsetLeft + next.offsetWidth - el.scrollLeft - el.clientWidth, behavior: 'smooth' });
   };
   const backToStart = () => scroller.current?.scrollTo({ left: 0, behavior: 'smooth' });
-  return { ...edges, onScroll: (e: UIEvent<HTMLElement>) => read(e.currentTarget), revealNext, backToStart };
+  // The strip cannot be scrolled by hand, so a sideways swipe over it moves the cards.
+  const onStripWheel = (e: WheelEvent<HTMLElement>) => {
+    if (e.deltaX !== 0) scroller.current?.scrollBy({ left: e.deltaX });
+  };
+  return {
+    ...edges,
+    onScroll: (e: UIEvent<HTMLElement>) => {
+      if (strip.current) read(e.currentTarget, strip.current);
+    },
+    onStripWheel,
+    revealNext,
+    backToStart,
+  };
 }
 
 const RIGHT_FADE = '48px';
@@ -832,47 +876,51 @@ function edgeMask(left: boolean, right: boolean): string | undefined {
 }
 
 const RAIL = 'group/rail flex w-10 flex-none flex-col border-l bg-app text-text-secondary';
-const RAIL_HEAD = 'flex h-10 flex-none items-center justify-center border-b bg-surface group-hover/rail:bg-hover';
+const RAIL_HEAD =
+  'group/rail flex h-10 w-10 flex-none items-center justify-center border-b border-l bg-surface hover:bg-hover';
 const RAIL_ICON = 'size-icon-sm text-text-muted group-hover/rail:text-text';
+// Held below the filter and the column headers, so it stays in view down a long board.
 const RAIL_LABEL =
-  'flex min-h-0 flex-1 flex-col items-center gap-2 overflow-hidden py-2 text-xs font-medium group-hover/rail:text-text';
+  'sticky top-[calc(var(--board-filter)+40px)] flex max-h-[calc(100dvh-var(--topbar)-var(--board-filter)-40px)] flex-col items-center gap-2 overflow-hidden py-2 text-xs font-medium group-hover/rail:text-text';
 
 /**
  * Beside a board with more columns than fit: names the next hidden column and scrolls to it. At the
  * last column it leads back to the first, so the rail never leaves and the columns never resize.
+ * Drawn twice: its head beside the column headers and its body beside the cards, each clickable,
+ * and only the body announced.
  */
 function OverflowRail({
+  part,
   hidden,
   first,
   scrolled,
   onReveal,
   onBack,
 }: {
+  part: 'head' | 'body';
   hidden: readonly HiddenColumn[];
   first: string;
   scrolled: boolean;
   onReveal: () => void;
   onBack: () => void;
 }) {
+  const head = part === 'head';
+  const shell = head ? RAIL_HEAD : RAIL;
+  const rail = head ? { tabIndex: -1, 'aria-hidden': true } : { 'data-overflow-rail': '' };
   const [next] = hidden;
   if (!next) {
-    if (!scrolled) return <div data-overflow-rail aria-hidden className={RAIL} />;
+    if (!scrolled) return <div {...(head ? {} : rail)} aria-hidden className={shell} />;
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
-            data-overflow-rail
-            onClick={onBack}
-            aria-label={`Scroll back to ${first}`}
-            className={RAIL}
-          >
-            <span className={RAIL_HEAD}>
+          <button type="button" {...rail} onClick={onBack} aria-label={`Scroll back to ${first}`} className={shell}>
+            {head ? (
               <ArrowLeft aria-hidden className={RAIL_ICON} />
-            </span>
-            <span className={RAIL_LABEL}>
-              <span className="text-start whitespace-nowrap [writing-mode:vertical-rl]">Back to {first}</span>
-            </span>
+            ) : (
+              <span className={RAIL_LABEL}>
+                <span className="text-start whitespace-nowrap [writing-mode:vertical-rl]">Back to {first}</span>
+              </span>
+            )}
           </button>
         </TooltipTrigger>
         <TooltipContent side="left">Scroll back to {first}</TooltipContent>
@@ -885,20 +933,21 @@ function OverflowRail({
       <TooltipTrigger asChild>
         <button
           type="button"
-          data-overflow-rail
+          {...rail}
           onClick={onReveal}
           aria-label={`Scroll to ${next.name}${rest > 0 ? ` and ${plural(rest, 'more column')}` : ''}`}
-          className={RAIL}
+          className={shell}
         >
-          <span className={RAIL_HEAD}>
+          {head ? (
             <ArrowRight aria-hidden className={RAIL_ICON} />
-          </span>
-          <span className={RAIL_LABEL}>
-            <span className="rounded-xs bg-inset px-1 tabular">+{hidden.length}</span>
-            <span className="min-h-0 overflow-hidden text-start whitespace-nowrap [writing-mode:vertical-rl]">
-              {hidden.map(c => c.name).join(' · ')}
+          ) : (
+            <span className={RAIL_LABEL}>
+              <span className="rounded-xs bg-inset px-1 tabular">+{hidden.length}</span>
+              <span className="min-h-0 overflow-hidden text-start whitespace-nowrap [writing-mode:vertical-rl]">
+                {hidden.map(c => c.name).join(' · ')}
+              </span>
             </span>
-          </span>
+          )}
         </button>
       </TooltipTrigger>
       <TooltipContent side="left">
@@ -927,7 +976,8 @@ function BoardGrid({
   const [dragging, setDragging] = useState<CardData | null>(null);
   const [over, setOver] = useState<CellRef | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const overflow = useOverflowColumns(scroller);
+  const strip = useRef<HTMLDivElement>(null);
+  const overflow = useOverflowColumns(scroller, strip);
   const move = useMoveCard(projectKey);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -950,13 +1000,13 @@ function BoardGrid({
   const lastColumn = view.columns.at(-1)?.name;
   const lanes = nothingMatches ? [] : view.lanes;
   // The last row takes the frame's spare height, so columns run to its bottom edge.
-  const rows = ['40px'];
+  const rows: string[] = [];
   for (const lane of lanes) {
     if (lane.kind !== 'all') rows.push('auto');
     if (!closedLanes.has(lane.key ?? lane.kind)) rows.push('auto');
   }
   if (nothingMatches) rows.push('auto');
-  if (rows.length > 1) rows[rows.length - 1] = '1fr';
+  if (rows.length > 0) rows[rows.length - 1] = '1fr';
   const lastLane = lanes.at(-1);
   const lastRowIsCells = lastLane !== undefined && !closedLanes.has(lastLane.key ?? lastLane.kind);
   const refused = dragging !== null && over !== null && over.lane !== dragging.lane;
@@ -995,120 +1045,146 @@ function BoardGrid({
         setOver(null);
       }}
     >
-      <div className="flex min-h-0 max-w-full flex-1 self-start overflow-hidden rounded-md border bg-app">
-        <div
-          ref={scroller}
-          onScroll={overflow.onScroll}
-          className="relative min-w-0 flex-1 overflow-auto [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin]"
-          style={{ maskImage: edgeMask(overflow.left, overflow.cut) }}
-        >
+      {/* Clipped, not scrolled, so the column headers can stick to the page as it scrolls. */}
+      <div className="flex max-w-full flex-1 flex-col self-start overflow-clip rounded-md border bg-app">
+        <div className="sticky top-(--board-filter) z-10 flex">
           <div
-            className="grid min-h-full w-full"
-            style={{
-              gridTemplateColumns: template,
-              gridTemplateRows: rows.join(' '),
-              minWidth,
-              ['--board-room' as string]: overflow.room === null ? undefined : `${overflow.room}px`,
-            }}
+            ref={strip}
+            onWheel={overflow.onStripWheel}
+            className="relative min-w-0 flex-1 overflow-hidden"
+            style={{ maskImage: edgeMask(overflow.left, overflow.cut) }}
           >
-            {view.columns.map(column => (
-              <ColumnHeader
-                key={column.name}
-                column={column}
-                loaded={loaded.get(column.name) ?? 0}
-                truncated={view.truncated}
-                collapsed={collapsed.has(column.name)}
-                filtered={filtered}
-                edge={column.name === lastColumn}
-                onToggle={() => setCollapsed(s => toggle(s, column.name))}
-              />
-            ))}
-
-            {nothingMatches ? (
-              <div
-                className="sticky left-0 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 px-4 py-6"
-                style={{ gridColumn: `1 / span ${view.columns.length}` }}
-              >
-                <p className="font-medium">
-                  No card matches <code className="font-mono text-xs">{filter}</code>
-                </p>
-                <p className="text-xs text-text-secondary">The sprint&rsquo;s other cards are hidden by the filter.</p>
-                <Button size="sm" variant="outline" className="mt-1" onClick={onClearFilter}>
-                  Clear filter
-                </Button>
-              </div>
-            ) : null}
-
-            {lanes.map(lane => {
-              const laneId = lane.key ?? lane.kind;
-              const closed = closedLanes.has(laneId);
-              return (
-                <Lane
-                  key={laneId}
-                  lane={lane}
-                  projectKey={projectKey}
-                  closed={closed}
-                  span={view.columns.length}
-                  onToggle={() => setClosedLanes(s => toggle(s, laneId))}
-                >
-                  {closed
-                    ? null
-                    : view.columns.map(column => {
-                        const cards = lane.cells.find(c => c.column === column.name)?.cards ?? [];
-                        return (
-                          <Cell
-                            key={column.name}
-                            lane={lane.key}
-                            column={column}
-                            collapsed={collapsed.has(column.name)}
-                            count={cards.length}
-                            disabled={!canPlan}
-                            dragging={dragging}
-                            edge={column.name === lastColumn}
-                            bottom={lastRowIsCells && lane === lastLane}
-                            whole={lane.kind === 'all'}
-                          >
-                            {cards.map(card => (
-                              <DraggableCard
-                                key={card.key}
-                                card={card}
-                                showStatus={namesOwnStatus(column, card)}
-                                lane={lane.key}
-                                column={column.name}
-                                projectKey={projectKey}
-                                today={today}
-                                disabled={!canPlan}
-                                onOpen={() => onOpen(card.key)}
-                              />
-                            ))}
-                            {canCreate && column.values[0] ? (
-                              <NewCard
-                                projectKey={projectKey}
-                                sprint={sprint?.slug ?? null}
-                                field={view.board.column_field}
-                                value={column.values[0].name}
-                                lane={lane}
-                                swimlaneField={view.board.swimlane_field}
-                                inBand={lane.kind !== 'all'}
-                              />
-                            ) : null}
-                          </Cell>
-                        );
-                      })}
-                </Lane>
-              );
-            })}
+            <div className="grid w-full" style={{ gridTemplateColumns: template, minWidth }}>
+              {view.columns.map(column => (
+                <ColumnHeader
+                  key={column.name}
+                  column={column}
+                  loaded={loaded.get(column.name) ?? 0}
+                  truncated={view.truncated}
+                  collapsed={collapsed.has(column.name)}
+                  filtered={filtered}
+                  edge={column.name === lastColumn}
+                  onToggle={() => setCollapsed(s => toggle(s, column.name))}
+                />
+              ))}
+            </div>
           </div>
+          {overflowing ? (
+            <OverflowRail
+              part="head"
+              hidden={overflow.hidden}
+              first={view.columns[0]?.name ?? ''}
+              scrolled={overflow.left}
+              onReveal={overflow.revealNext}
+              onBack={overflow.backToStart}
+            />
+          ) : null}
         </div>
-        {overflowing ? (
-          <OverflowRail
-            hidden={overflow.hidden}
-            first={view.columns[0]?.name ?? ''}
-            scrolled={overflow.left}
-            onReveal={overflow.revealNext}
-            onBack={overflow.backToStart}
-          />
-        ) : null}
+        <div className="flex flex-1">
+          <div
+            ref={scroller}
+            onScroll={overflow.onScroll}
+            className="relative flex min-w-0 flex-1 flex-col overflow-x-auto overflow-y-hidden [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin]"
+            style={{ maskImage: edgeMask(overflow.left, overflow.cut) }}
+          >
+            <div
+              className="grid w-full flex-1"
+              style={{
+                gridTemplateColumns: template,
+                gridTemplateRows: rows.join(' '),
+                minWidth,
+                ['--board-room' as string]: overflow.room === null ? undefined : `${overflow.room}px`,
+              }}
+            >
+              {nothingMatches ? (
+                <div
+                  className="sticky left-0 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 px-4 py-6"
+                  style={{ gridColumn: `1 / span ${view.columns.length}` }}
+                >
+                  <p className="font-medium">
+                    No card matches <code className="font-mono text-xs">{filter}</code>
+                  </p>
+                  <p className="text-xs text-text-secondary">
+                    The sprint&rsquo;s other cards are hidden by the filter.
+                  </p>
+                  <Button size="sm" variant="outline" className="mt-1" onClick={onClearFilter}>
+                    Clear filter
+                  </Button>
+                </div>
+              ) : null}
+
+              {lanes.map(lane => {
+                const laneId = lane.key ?? lane.kind;
+                const closed = closedLanes.has(laneId);
+                return (
+                  <Lane
+                    key={laneId}
+                    lane={lane}
+                    projectKey={projectKey}
+                    closed={closed}
+                    span={view.columns.length}
+                    onToggle={() => setClosedLanes(s => toggle(s, laneId))}
+                  >
+                    {closed
+                      ? null
+                      : view.columns.map(column => {
+                          const cards = lane.cells.find(c => c.column === column.name)?.cards ?? [];
+                          return (
+                            <Cell
+                              key={column.name}
+                              lane={lane.key}
+                              column={column}
+                              collapsed={collapsed.has(column.name)}
+                              count={cards.length}
+                              disabled={!canPlan}
+                              dragging={dragging}
+                              edge={column.name === lastColumn}
+                              bottom={lastRowIsCells && lane === lastLane}
+                              whole={lane.kind === 'all'}
+                            >
+                              {cards.map(card => (
+                                <DraggableCard
+                                  key={card.key}
+                                  card={card}
+                                  showStatus={namesOwnStatus(column, card)}
+                                  lane={lane.key}
+                                  column={column.name}
+                                  projectKey={projectKey}
+                                  today={today}
+                                  disabled={!canPlan}
+                                  onOpen={() => onOpen(card.key)}
+                                />
+                              ))}
+                              {canCreate && column.values[0] ? (
+                                <NewCard
+                                  projectKey={projectKey}
+                                  sprint={sprint?.slug ?? null}
+                                  field={view.board.column_field}
+                                  value={column.values[0].name}
+                                  lane={lane}
+                                  swimlaneField={view.board.swimlane_field}
+                                  inBand={lane.kind !== 'all'}
+                                />
+                              ) : null}
+                            </Cell>
+                          );
+                        })}
+                  </Lane>
+                );
+              })}
+            </div>
+          </div>
+          {overflowing ? (
+            <OverflowRail
+              part="body"
+              hidden={overflow.hidden}
+              first={view.columns[0]?.name ?? ''}
+              scrolled={overflow.left}
+              onReveal={overflow.revealNext}
+              onBack={overflow.backToStart}
+            />
+          ) : null}
+        </div>
       </div>
       <DragOverlay dropAnimation={null}>
         {dragging ? (
@@ -1195,7 +1271,7 @@ function ColumnHeader({
             onClick={onToggle}
             aria-label={`Expand ${column.name}`}
             className={cn(
-              'sticky top-0 z-10 flex h-10 items-center justify-center gap-0.5 border-b bg-surface text-text-secondary hover:bg-hover',
+              'flex h-10 items-center justify-center gap-0.5 border-b bg-surface text-text-secondary hover:bg-hover',
               !edge && 'border-r',
             )}
           >
@@ -1220,7 +1296,7 @@ function ColumnHeader({
     <div
       {...header}
       className={cn(
-        'group/column sticky top-0 z-10 flex h-10 min-w-0 items-center gap-2 border-b bg-surface pr-1 pl-3',
+        'group/column flex h-10 min-w-0 items-center gap-2 border-b bg-surface pr-1 pl-3',
         !edge && 'border-r',
         column.over_wip_max && 'shadow-[inset_0_-2px_0_var(--danger-fg)]',
         column.under_wip_min && 'shadow-[inset_0_-2px_0_var(--warning-fg)]',
