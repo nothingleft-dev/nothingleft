@@ -2,7 +2,7 @@
 # Build from the repository root:
 #   docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com -t nothingleft-web .
 # NEXT_PUBLIC_* values are compiled into the bundle, so each install builds its own image.
-FROM oven/bun:1.4.2-slim AS build
+FROM oven/bun:1.4.5-slim AS build
 WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile --filter @nothingleft/web
@@ -16,7 +16,7 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
     NEXT_TELEMETRY_DISABLED=1
 RUN cd apps/web && bun run build
 
-FROM oven/bun:1.4.2-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=bun:bun /app/apps/web/.next/standalone ./
