@@ -14,7 +14,8 @@ const FORWARDED_HEADERS = [
 
 const mcpRoutes: FastifyPluginAsync<McpHttpOptions> = async (app, options) => {
   const mcp = mcpHttpHandler(options);
-  app.addHook('onClose', () => mcp.close());
+  // preClose, not onClose: server.close() waits for open subscription streams, and onClose runs after it.
+  app.addHook('preClose', () => mcp.close());
 
   // JSON-RPC answers a malformed body with -32700; the API-wide parser would answer the REST envelope first.
   app.removeContentTypeParser('application/json');

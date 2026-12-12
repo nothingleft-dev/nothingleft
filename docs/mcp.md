@@ -59,7 +59,9 @@ Decided with the owner on 25 Sep 2026.
   keepalive comments, and its acknowledgement must arrive at once. Buffering it sent nothing
   until Cloudflare gave up at 100 s (`524`), by which time Claude Code had dropped the request
   and, on the late error for an id it had forgotten, the whole connection. The route aborts the
-  SDK request when the client's connection closes. The stdio shim relays each event as it
+  SDK request when the client's connection closes. On shutdown the route closes the SDK handler
+  before the server stops (`preClose`), which ends open listen streams; otherwise the server waits
+  for them until the process is killed (12 Dec 2026). The stdio shim relays each event as it
   arrives, aborts a request the client sends `notifications/cancelled` for, and never answers
   it afterwards.
 - **Only a PAT.** The existing auth middleware resolves `Authorization: Bearer nl_pat_…`;
