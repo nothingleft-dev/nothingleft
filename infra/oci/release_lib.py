@@ -65,11 +65,19 @@ def extract_release(archive, destination):
         source.extractall(destination, members=members, filter='data')
 
 
+MIGRATION_MODES = ('none', 'expand', 'runtime')
+
+
 def migration_policy(current, candidate, mode):
-    """Require reviewed schema compatibility and block unplanned worker-version overlap."""
-    if current['bun'] != candidate['bun'] or current['pg_boss'] != candidate['pg_boss']:
-        raise ValueError('Bun/pg-boss version changes require a separate maintenance upgrade')
+    """Require reviewed schema compatibility and an acknowledged Bun/pg-boss change."""
+    if mode not in MIGRATION_MODES:
+        raise ValueError('unknown migration mode')
+    runtime_changed = current['bun'] != candidate['bun'] or current['pg_boss'] != candidate['pg_boss']
     changed = current['migrations'] != candidate['migrations']
+    if runtime_changed and mode != 'runtime':
+        raise ValueError('Bun/pg-boss version changes require migration mode runtime')
+    if runtime_changed and changed:
+        raise ValueError('ship migration and Bun/pg-boss changes in separate deployments')
     if changed and mode != 'expand':
         raise ValueError('migration history changed; manually approve an expand-compatible deployment')
     return changed
