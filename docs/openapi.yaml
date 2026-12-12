@@ -500,6 +500,10 @@ paths:
         retry that echoes that state for the same arguments with an accepted answer; any other
         answer gets `mcp.confirm_declined`, and a caller that cannot ask gets
         `mcp.confirm_unavailable` (docs/mcp.md § Design rules 7).
+
+        A `subscriptions/listen` stream stays open until the client closes it or the server shuts
+        down, as it does on every deploy. The server ends it then rather than waiting, so a client
+        that wants notifications opens a new one.
       tags: [mcp]
       security:
         - pat: []
