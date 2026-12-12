@@ -241,6 +241,51 @@ describe('subscription streams', () => {
     expect(seen).toContain('notifications/subscriptions/acknowledged');
     gone.abort();
   });
+
+  test('closing the app ends an open stream instead of waiting for the client to leave', async () => {
+    const own = await testApp({ analytics, mcpFetch: injectFetch });
+    const base = await own.listen({ port: 0, host: '127.0.0.1' });
+    const res = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(20_000),
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2026-07-28',
+        'mcp-method': 'subscriptions/listen',
+        authorization: `Bearer ${w.full}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'listen:close',
+        method: 'subscriptions/listen',
+        params: {
+          notifications: { toolsListChanged: true },
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities': {},
+            'io.modelcontextprotocol/clientInfo': { name: 'nothingleft-tests', version: '0.0.0' },
+          },
+        },
+      }),
+    });
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let seen = '';
+    while (!seen.includes('notifications/subscriptions/acknowledged')) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      seen += value;
+    }
+
+    const started = Date.now();
+    const closed = await Promise.race([
+      own.close().then(() => true),
+      new Promise<false>(resolve => setTimeout(() => resolve(false), 5_000)),
+    ]);
+    expect(closed).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    while (!(await reader.read().catch(() => ({ done: true }))).done);
+  });
 });
 
 describe('the size of the tool definitions', () => {
