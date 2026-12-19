@@ -3,6 +3,7 @@ import type {
   BurndownReport,
   DistributionReport,
   GanttReport,
+  IssueFlowReport,
   MatrixReport,
   ReportName,
   TimeReport,
@@ -22,6 +23,7 @@ export interface ReportDtos {
   time: TimeReport;
   gantt: GanttReport;
   timesheet: TimesheetReport;
+  'issue-flow': IssueFlowReport;
 }
 
 /** A report's parameters exactly as the API reads them from the query string. */

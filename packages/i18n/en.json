@@ -341,6 +341,8 @@
   "error.report.issue_flow.too_many_measures": "These projects define {count} different measures; a report shows at most {max}. Narrow it to {projects}.",
   "error.report.issue_flow.unknown_measure": "No measure named {name} in this report.",
   "error.report.issue_flow.unknown_sprint": "No sprint “{sprint}” in the projects of this report.",
+  "error.report.issue_flow.sprint_and_period": "Give a sprint or a period, not both.",
+  "error.report.issue_flow.sprint_not_started": "{sprint} has no start date yet, so it has no period to report on.",
   "error.issue_flow.unknown_status": "No status named {name} in project {project}.",
   "error.issue_flow.unknown_field": "No custom field {slug} in project {project}.",
   "error.issue_flow.field_not_person": "{name} holds no people, so it cannot be credited. Choose a user or multi-user field.",

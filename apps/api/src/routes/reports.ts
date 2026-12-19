@@ -8,6 +8,8 @@ import {
   DistributionReportSchema,
   GanttQuerySchema,
   GanttReportSchema,
+  IssueFlowQuerySchema,
+  IssueFlowReportSchema,
   IssuesPerAssigneeQuerySchema,
   IssuesPerFieldQuerySchema,
   IssuesPerProjectQuerySchema,
@@ -40,6 +42,7 @@ const REPORTS = [
   ['time', TimeReportQuerySchema, TimeReportSchema],
   ['gantt', GanttQuerySchema, GanttReportSchema],
   ['timesheet', TimesheetQuerySchema, TimesheetReportSchema],
+  ['issue-flow', IssueFlowQuerySchema, IssueFlowReportSchema],
 ] as const satisfies readonly (readonly [ReportName, z.ZodType, z.ZodType])[];
 
 const WorkItemsQuery = TimesheetWorkItemsQuerySchema.extend({

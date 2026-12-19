@@ -1,4 +1,5 @@
 import {
+  dateInZone,
   render,
   renderClause,
   resolveDatePeriod,
@@ -27,6 +28,11 @@ import {
   type GanttBar,
   type GanttQuery,
   type GanttReport,
+  type IssueFlowEvent,
+  type IssueFlowEventsQuery,
+  type IssueFlowInterval,
+  type IssueFlowQuery,
+  type IssueFlowReport,
   type IssueGroupBy,
   type IssuesPerAssigneeQuery,
   type IssuesPerFieldQuery,
@@ -56,9 +62,15 @@ import {
 } from '@nothingleft/types';
 import {
   byDisplayOrder,
+  FLOW_NONE,
+  FLOW_SYSTEM,
   statusCategoryOf,
   STATUS_CATEGORY_GROUP,
+  type FlowCredit,
+  type FlowMatcher,
+  type FlowWindow,
   type GroupSourceField,
+  type IssueFlowRepository,
   type IssueSearchRepository,
   type IssuesRepository,
   type OrganizationsRepository,
@@ -86,6 +98,9 @@ import { t, type MessageKey } from '@nothingleft/i18n';
 import { AppError } from '@lib/errors';
 import { csvLine } from '@lib/csv';
 import type { AccessService } from '@services/access';
+import type { IssueFlowService } from '@services/issue-flow.service';
+import { mergeMeasures, type ResolvedMeasure } from '@services/issue-flow-measures';
+import { assembleFlow, defaultFlowInterval, flowBuckets, type FlowMeasureHead } from '@services/issue-flow-report';
 import { dailyOnce, type DailyOnceStore } from '@services/daily-once';
 import type { ReportCache } from '@services/report-cache';
 import type { SearchContext, SearchService } from '@services/search.service';
@@ -101,6 +116,8 @@ export interface ReportsDeps {
   savedViews: SavedViewsRepository;
   organizations: OrganizationsRepository;
   workItemAttributes: WorkItemAttributesRepository;
+  issueFlow: IssueFlowRepository;
+  issueFlowMeasures: Pick<IssueFlowService, 'measuresFor'>;
   cache: ReportCache;
   analytics: Analytics;
   redis: DailyOnceStore;
@@ -117,6 +134,7 @@ export interface ReportInputs {
   time: TimeReportQuery;
   gantt: GanttQuery;
   timesheet: TimesheetQuery;
+  'issue-flow': IssueFlowQuery;
 }
 
 export interface ReportOutputs {
@@ -129,6 +147,7 @@ export interface ReportOutputs {
   time: TimeReport;
   gantt: GanttReport;
   timesheet: TimesheetReport;
+  'issue-flow': IssueFlowReport;
 }
 
 type Capability = 'report.read' | 'report.export';
@@ -1322,6 +1341,229 @@ export function reportsService(deps: ReportsDeps) {
     };
   }
 
+  function flowCreditOf(m: ResolvedMeasure): FlowCredit {
+    switch (m.credit.kind) {
+      case 'actor':
+        return m.event === 'created' ? { kind: 'created_by' } : { kind: 'actor' };
+      case 'created_by':
+        return { kind: 'created_by' };
+      case 'assignee':
+        return { kind: 'group', field: 'assignee' };
+      case 'field':
+        return { kind: 'group', field: `${CUSTOM_GROUP_PREFIX}${m.credit.field!.slug}` };
+    }
+  }
+
+  /** The merged measures of the projects in scope, and each project's rules as matchers. */
+  async function flowSetup(s: Scoped) {
+    const projects = s.sc.projects.toSorted((a, b) => a.key.localeCompare(b.key));
+    const ids = projects.map(p => p.id);
+    const [byProject, statusRows] = await Promise.all([
+      deps.issueFlowMeasures.measuresFor(s.sc.ctx, ids),
+      reports.statuses(s.sc.ctx, ids),
+    ]);
+    const merged = mergeMeasures(projects.map(p => ({ key: p.key, measures: byProject.get(p.id) ?? [] })));
+    const matchers: FlowMatcher[] = projects.flatMap(p => {
+      const positions = merged.byProject.get(p.key) ?? [];
+      return (byProject.get(p.id) ?? []).map((m, i) => ({
+        measure: positions[i]!,
+        projectId: p.id,
+        event: m.event,
+        into: m.into,
+        from: m.from,
+        credit: flowCreditOf(m),
+      }));
+    });
+    const known = projects.map(p => ({
+      projectId: p.id,
+      names: statusRows.filter(r => r.project_id === p.id).map(r => r.name.toLowerCase()),
+    }));
+    const keyOf = new Map(projects.map(p => [p.key, p.id]));
+    const display = (keys: string[], names: string[]) =>
+      names.map(
+        name =>
+          statusRows.find(r => keys.some(k => keyOf.get(k) === r.project_id) && r.name.toLowerCase() === name)?.name ??
+          name,
+      );
+    const fieldType = (keys: string[], slug: string) =>
+      s.sc.catalogue.fields.find(f => f.slug === slug && keys.some(k => keyOf.get(k) === f.project_id))?.type;
+    const heads: FlowMeasureHead[] = merged.measures.map(m => ({
+      name: m.name,
+      color: m.color,
+      event: m.event,
+      counts: m.event === 'created' ? 'issues' : 'moves',
+      multi_valued: m.rules.some(
+        r =>
+          r.credit.kind === 'assignee' ||
+          (r.credit.kind === 'field' && fieldType(r.projects, r.credit.field!.slug) === 'multi_user'),
+      ),
+      rules: m.rules.map(r => ({
+        projects: r.projects,
+        into: display(r.projects, r.into),
+        from: r.from ? display(r.projects, r.from) : null,
+        credit: r.credit,
+      })),
+      show_rate: m.show_rate,
+      empty_rule: m.empty_rule,
+    }));
+    const noValue = [
+      ...new Set(
+        merged.measures.flatMap(m =>
+          m.rules.flatMap(r =>
+            r.credit.kind === 'assignee'
+              ? [t('report.issue_flow.unassigned')]
+              : r.credit.kind === 'field'
+                ? [t('report.issue_flow.no_value', { field: r.credit.field!.name })]
+                : [],
+          ),
+        ),
+      ),
+    ];
+    return {
+      heads,
+      matchers,
+      known,
+      noValueLabel: noValue.length > 0 ? noValue.join(', ') : t('report.issue_flow.unassigned'),
+    };
+  }
+
+  async function flowPeriod(s: Scoped, input: IssueFlowQuery): Promise<WorkPeriod> {
+    if (input.sprint === undefined) return resolvePeriod(s, input, REPORT_TIME_MAX_DAYS);
+    if (input.period !== undefined || input.from !== undefined || input.to !== undefined) {
+      throw new AppError('report.issue_flow.sprint_and_period', 400, {}, 'sprint');
+    }
+    const text = input.sprint;
+    const slash = text.indexOf('/');
+    const prefixed =
+      slash > 0
+        ? s.sc.projects.find(p => p.key.toLowerCase() === text.slice(0, slash).trim().toLowerCase())
+        : undefined;
+    const project = prefixed ?? (s.sc.projects.length === 1 ? s.sc.projects[0] : undefined);
+    if (!project) {
+      const keyOf = new Map(s.sc.projects.map(p => [p.id, p.key]));
+      const names = (await sprints.list(s.sc.ctx, s.sc.scope.projectIds)).map(
+        sp => `${keyOf.get(sp.project_id)}/${sp.name}`,
+      );
+      throw new AppError('report.issue_flow.unknown_sprint', 400, { sprint: text }, 'sprint', names);
+    }
+    const sprint = await findSprint(s.sc.ctx, project, prefixed ? text.slice(slash + 1).trim() : text);
+    const tz = s.sc.scope.timezone;
+    const from = sprint.start_date ?? (sprint.started_at ? dateInZone(sprint.started_at, tz) : null);
+    if (!from) throw new AppError('report.issue_flow.sprint_not_started', 400, { sprint: sprint.name }, 'sprint');
+    const end = sprint.completed_at
+      ? dateInZone(sprint.completed_at, tz)
+      : sprint.state === 'active'
+        ? s.sc.scope.today
+        : (sprint.end_date ?? from);
+    const to = end < from ? from : end;
+    const days = calendarDaysBetween(from, to);
+    if (days > REPORT_TIME_MAX_DAYS) {
+      throw new AppError('report.period_too_long', 400, { days, max: REPORT_TIME_MAX_DAYS }, 'sprint');
+    }
+    return { from, to };
+  }
+
+  function emptyFlow(filters: ReportFilter[], period: WorkPeriod): ReportEmpty {
+    const params = { from: formatCalendarDate(period.from), to: formatCalendarDate(period.to) };
+    const { matched, all } = describes(filters);
+    return {
+      reason: 'no_flow',
+      message: matched
+        ? t('report.empty.no_flow', { ...params, filters: all })
+        : all
+          ? t('report.empty.no_flow_qualified', { ...params, filters: all })
+          : t('report.empty.no_flow_anywhere', params),
+      filters: [...filters, periodFilter(period)],
+    };
+  }
+
+  async function membersByUsername(s: Scoped, usernames: readonly string[]): Promise<Map<string, MemberRef>> {
+    const found = await organizations.findMembersByUsernames(s.sc.ctx, [...new Set(usernames)], {
+      includeRemoved: true,
+    });
+    return new Map(found.map(f => [f.membership.username.toLowerCase(), access.memberRef(f.user, f.membership)]));
+  }
+
+  const flowWindow = (s: Scoped, period: WorkPeriod, interval: IssueFlowInterval): FlowWindow => ({
+    ...period,
+    timezone: s.sc.scope.timezone,
+    interval,
+    weekStartsOn: s.sc.scope.weekStartsOn,
+  });
+
+  async function issueFlow(
+    principal: Principal,
+    hints: OrgHints,
+    input: IssueFlowQuery,
+    capability: Capability,
+  ): Promise<Prepared<IssueFlowReport>> {
+    const s = await scoped(principal, hints, input, capability);
+    const period = await flowPeriod(s, input);
+    const interval = input.interval ?? defaultFlowInterval(period.from, period.to);
+    const users = input.users?.length ? await resolveUsers(principal, s, input.users, 'users') : null;
+    const setup = await flowSetup(s);
+    return {
+      orgId: s.sc.org.organization.id,
+      orgSlug: s.sc.org.organization.slug,
+      parts: {
+        ...baseParts('issue-flow', input, principal, s),
+        period,
+        interval,
+        week_starts_on: s.sc.scope.weekStartsOn,
+        users: users?.map(u => u.id) ?? null,
+      },
+      projectCount: s.sc.projects.length,
+      filename: () => `${s.sc.org.organization.slug}-issue-flow-${period.from}-${period.to}.csv`,
+      compute: async () => {
+        const window = flowWindow(s, period, interval);
+        const named = users ? users.map(u => u.username.toLowerCase()) : null;
+        const { ctx, scope } = s.sc;
+        const opened = setup.matchers.filter(m => m.event === 'created');
+        const rated = setup.matchers.filter(m => m.event === 'status' && setup.heads[m.measure]!.show_rate);
+        const [counts, distinct, rates, unrecognised] = await Promise.all([
+          deps.issueFlow.flowCounts(ctx, scope, s.query, window, setup.matchers, setup.known, named),
+          deps.issueFlow.flowDistinct(ctx, scope, s.query, window, setup.matchers, setup.known, named),
+          deps.issueFlow.flowRates(ctx, scope, s.query, window, opened, rated, named),
+          deps.issueFlow.flowUnrecognised(ctx, scope, s.query, window, setup.known),
+        ]);
+        const usernames = [...counts.map(c => c.credit), ...rates.rows.map(r => r.credit), ...(named ?? [])].filter(
+          c => c !== FLOW_SYSTEM && c !== FLOW_NONE,
+        );
+        const buckets = flowBuckets(period.from, period.to, interval, s.sc.scope.weekStartsOn);
+        const assembled = assembleFlow({
+          measures: setup.heads,
+          buckets,
+          counts,
+          distinct,
+          rates,
+          people: await membersByUsername(s, usernames),
+          named,
+          labels: { system: t('report.system'), none: setup.noValueLabel },
+        });
+        const extra: ReportFilter[] = users
+          ? [
+              {
+                kind: 'users',
+                label: t('report.filter.users', { users: users.map(u => u.name).join(', ') }),
+                widen_query: null,
+              },
+            ]
+          : [];
+        const nothing = assembled.measures.every(m => m.total === 0);
+        return {
+          report: 'issue-flow' as const,
+          scope: scopeDto(s, period),
+          empty: nothing ? emptyFlow(filtersOf(s, extra), period) : null,
+          generated_at: now().toISOString(),
+          interval,
+          buckets,
+          ...assembled,
+          unrecognised: { count: unrecognised.count, statuses: unrecognised.names },
+        };
+      },
+    };
+  }
+
   function prepare<N extends ReportName>(
     principal: Principal,
     name: N,
@@ -1347,6 +1589,8 @@ export function reportsService(deps: ReportsDeps) {
           return gantt(principal, hints, input as GanttQuery, capability);
         case 'timesheet':
           return timesheet(principal, hints, input as TimesheetQuery, capability);
+        case 'issue-flow':
+          return issueFlow(principal, hints, input as IssueFlowQuery, capability);
       }
       throw new Error(`unknown report ${String(name)}`);
     };
@@ -1376,6 +1620,7 @@ export function reportsService(deps: ReportsDeps) {
       case 'gantt':
         return report.bar_count;
       case 'timesheet':
+      case 'issue-flow':
         return report.rows.length;
       default:
         return report.groups.length;
@@ -1462,6 +1707,74 @@ export function reportsService(deps: ReportsDeps) {
             value: { name: a.name, short_label: a.short_label },
           })),
           description_md: r.description_md,
+        })),
+        pagination: {
+          total: page.total,
+          limit: input.limit,
+          offset: input.offset,
+          next_cursor: null,
+          has_more: input.offset + page.rows.length < page.total,
+        },
+      };
+    },
+
+    /** The events behind one issue flow cell, row or column: newest first. */
+    async issueFlowEvents(
+      principal: Principal,
+      input: IssueFlowEventsQuery,
+      hints: OrgHints = {},
+    ): Promise<{ data: IssueFlowEvent[]; pagination: Pagination }> {
+      const s = await scoped(principal, hints, input, 'report.read');
+      const period = await flowPeriod(s, input);
+      const interval = input.interval ?? defaultFlowInterval(period.from, period.to);
+      const setup = await flowSetup(s);
+      const measure = setup.heads.findIndex(m => m.name.toLowerCase() === input.measure.toLowerCase());
+      if (measure < 0) {
+        throw new AppError(
+          'report.issue_flow.unknown_measure',
+          400,
+          { name: input.measure },
+          'measure',
+          setup.heads.map(m => m.name),
+        );
+      }
+      const credited = input.credited?.replace(/^@/, '');
+      const credit =
+        credited === undefined
+          ? undefined
+          : credited.toLowerCase() === 'system'
+            ? FLOW_SYSTEM
+            : credited.toLowerCase() === 'none'
+              ? FLOW_NONE
+              : (await resolveUsers(principal, s, [credited], 'credited'))[0]!.username.toLowerCase();
+      const page = await deps.issueFlow.flowEvents(
+        s.sc.ctx,
+        s.sc.scope,
+        s.query,
+        flowWindow(s, period, interval),
+        setup.matchers,
+        setup.known,
+        { measure, credit, bucket: input.bucket },
+        { limit: input.limit, offset: input.offset },
+      );
+      const actorIds = [...new Set(page.rows.flatMap(r => (r.actor_id === null ? [] : [r.actor_id])))];
+      const [actors, credits] = await Promise.all([
+        memberRefs(s.sc.ctx, actorIds),
+        membersByUsername(
+          s,
+          page.rows.map(r => r.credit).filter(c => c !== FLOW_SYSTEM && c !== FLOW_NONE),
+        ),
+      ]);
+      const name = setup.heads[measure]!.name;
+      return {
+        data: page.rows.map(r => ({
+          issue: { key: r.key, title: r.title, resolved: r.resolved },
+          measure: name,
+          at: r.at.toISOString(),
+          from: r.from,
+          to: r.to,
+          actor: r.actor_id === null ? null : (actors.get(r.actor_id) ?? null),
+          credited: credits.get(r.credit) ?? null,
         })),
         pagination: {
           total: page.total,
@@ -1586,6 +1899,8 @@ export function csvLines(report: ReportOutputs[ReportName]): string[] {
         csvLine([total, null, ...report.day_totals.map(d), d(report.total), report.total]),
       ];
     }
+    case 'issue-flow':
+      return [];
   }
 }
 

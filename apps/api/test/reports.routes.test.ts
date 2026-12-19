@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import type { PatScope } from '@nothingleft/types';
+import { IssueFlowReportSchema, type PatScope } from '@nothingleft/types';
 import { issueWorld, type IssueWorld } from './issue-world.ts';
 import type { Person } from './people.ts';
 
@@ -582,5 +582,121 @@ describe('permissions', () => {
       for (const mixed of mixes) expect(await outcome(who, mixed)).toEqual(single);
     }
     expect((await get(w.admin, 'issues-per-assignee', { projects: `${KEY},${OTHER}` })).statusCode).toBe(200);
+  });
+});
+
+describe('issue flow', () => {
+  const PP = 'PP';
+  const flow = (who: Person, params: Record<string, string>) => report(who, 'issue-flow', params);
+  const backdate = async (n: number, created: string, moved: string) => {
+    const issue = `(select i.id from issues i join projects p on p.id = i.project_id
+      where p.org_id = ${w.repos.ctx.orgId} and p.key = '${PP}' and i.key_number = ${n})`;
+    await w.db.execute(`update issues set created_at = '${created}' where id = ${issue}`);
+    await w.db.execute(
+      `update issue_activity set created_at = '${moved}' where issue_id = ${issue} and field = 'status'`,
+    );
+  };
+
+  beforeAll(async () => {
+    const project = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Partner Portal', key: PP });
+    if (project.statusCode !== 201) throw new Error(project.body);
+    await w.call(w.admin, 'POST', `/v1/projects/${PP}/members`, {
+      username: w.contributor.username,
+      role: 'contributor',
+    });
+    const file = async (who: Person, title: string) => {
+      const res = await w.call(who, 'POST', '/v1/issues', { project: PP, title, type: 'Bug' });
+      if (res.statusCode !== 201) throw new Error(res.body);
+    };
+    const move = async (who: Person, n: number, status: string) => {
+      const res = await w.call(who, 'PATCH', `/v1/issues/${PP}-${n}`, { status });
+      if (res.statusCode !== 200) throw new Error(res.body);
+    };
+    await file(w.contributor, 'Login loops');
+    await move(w.admin, 1, 'Fixed');
+    await backdate(1, '2026-12-10T05:00:00Z', '2026-12-18T04:30:00Z');
+    await file(w.contributor, 'Typo on the invoice');
+    await move(w.contributor, 2, "Won't fix");
+    await backdate(2, '2026-12-11T05:00:00Z', '2026-12-12T05:00:00Z');
+    const sprint = await w.call(w.admin, 'POST', `/v1/projects/${PP}/sprints`, {
+      name: 'Sprint 24',
+      start_date: '2026-12-07',
+      end_date: '2026-12-18',
+    });
+    if (sprint.statusCode !== 201) throw new Error(sprint.body);
+  });
+
+  test('counts each measure per person and period, in the report envelope', async () => {
+    const data = await flow(w.admin, { projects: PP, from: '2026-12-07', to: '2026-12-18' });
+    expect(() => IssueFlowReportSchema.parse(data)).not.toThrow();
+    expect(data.interval).toBe('day');
+    expect(data.buckets).toHaveLength(12);
+    expect(data.measures.map((m: { name: string }) => m.name)).toEqual(['Opened', 'Closed', 'Rejected', 'Reopened']);
+    expect(data.measures[1].rules[0]).toMatchObject({ projects: [PP], into: ['Fixed', 'Closed'], from: null });
+    expect(
+      data.rows.map((r: { member: { username: string }; counts: number[] }) => [r.member.username, r.counts]),
+    ).toEqual([
+      [w.admin.username, [0, 1, 0, 0]],
+      [w.contributor.username, [2, 0, 1, 0]],
+    ]);
+    expect(data.totals.counts).toEqual([2, 1, 1, 0]);
+    expect(data.measures[1].series[11]).toBe(1);
+    expect(data.empty).toBeNull();
+    expect(data.unrecognised).toEqual({ count: 0, statuses: [] });
+  });
+
+  test('a sprint gives the period', async () => {
+    const prefixed = await flow(w.admin, { sprint: `${PP}/Sprint 24` });
+    expect(prefixed.scope.period).toEqual({ from: '2026-12-07', to: '2026-12-18' });
+    const named = await flow(w.admin, { projects: PP, sprint: 'Sprint 24' });
+    expect(named.totals.counts).toEqual([2, 1, 1, 0]);
+    const both = await get(w.admin, 'issue-flow', { projects: PP, sprint: 'Sprint 24', period: 'This week' });
+    expect(both.statusCode).toBe(400);
+    expect(both.json().error.code).toBe('report.issue_flow.sprint_and_period');
+    const unknown = await get(w.admin, 'issue-flow', { sprint: 'Sprint 24' });
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json().error.valid_values).toContain(`${PP}/Sprint 24`);
+  });
+
+  test('refuses a period past 366 days and an unknown person', async () => {
+    const long = await get(w.admin, 'issue-flow', { projects: PP, from: '2026-01-01', to: '2027-01-02' });
+    expect(long.statusCode).toBe(400);
+    expect(long.json().error.code).toBe('report.period_too_long');
+    const ghost = await get(w.admin, 'issue-flow', { projects: PP, users: `${w.contributor.username},ghost` });
+    expect(ghost.statusCode).toBe(400);
+    expect(ghost.json().error.code).toBe('report.unknown_user');
+  });
+
+  test('named people get a row even with nothing recorded', async () => {
+    const data = await flow(w.admin, {
+      projects: PP,
+      from: '2026-12-07',
+      to: '2026-12-18',
+      users: `${w.observer.username},${w.contributor.username}`,
+    });
+    expect(
+      data.rows.map((r: { member: { username: string }; counts: number[] }) => [r.member.username, r.counts]),
+    ).toEqual([
+      [w.contributor.username, [2, 0, 1, 0]],
+      [w.observer.username, [0, 0, 0, 0]],
+    ]);
+    expect(data.totals.counts).toEqual([2, 0, 1, 0]);
+  });
+
+  test('a period with nothing says so', async () => {
+    const data = await flow(w.admin, { projects: PP, period: '2026-01' });
+    expect(data.empty.reason).toBe('no_flow');
+    expect(data.rows).toEqual([]);
+  });
+
+  test('results are cached until a status change moves the data version', async () => {
+    const created = await w.call(w.admin, 'POST', '/v1/issues', { project: PP, title: 'Fresh', type: 'Bug' });
+    const key = created.json().data.key as string;
+    const before = await flow(w.admin, { projects: PP, period: 'today' });
+    const again = await flow(w.admin, { projects: PP, period: 'today' });
+    expect(again.generated_at).toBe(before.generated_at);
+    expect((await w.call(w.admin, 'PATCH', `/v1/issues/${key}`, { status: 'Closed' })).statusCode).toBe(200);
+    const after = await flow(w.admin, { projects: PP, period: 'today' });
+    expect(after.totals.counts[1]).toBe(before.totals.counts[1] + 1);
   });
 });

@@ -127,7 +127,7 @@ export const ReportFilterSchema = z.object({
 export type ReportFilter = z.infer<typeof ReportFilterSchema>;
 
 export const ReportEmptySchema = z.object({
-  reason: z.enum(['no_issues', 'no_time', 'no_snapshots', 'no_dates']),
+  reason: z.enum(['no_issues', 'no_time', 'no_snapshots', 'no_dates', 'no_flow']),
   // Shown verbatim; names the filter, never a request parameter.
   message: z.string(),
   filters: z.array(ReportFilterSchema),
