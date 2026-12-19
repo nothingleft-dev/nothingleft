@@ -87,9 +87,7 @@ export const IssueFlowSetupSchema = z.object({
   is_default: z.boolean(),
   can_edit: z.boolean(),
   measures: z.array(IssueFlowMeasureSchema),
-  statuses: z.array(
-    z.object({ name: z.string(), category: z.enum(STATUS_CATEGORIES), color: z.enum(PALETTE_HUES) }),
-  ),
+  statuses: z.array(z.object({ name: z.string(), category: z.enum(STATUS_CATEGORIES), color: z.enum(PALETTE_HUES) })),
   person_fields: z.array(z.object({ slug: z.string(), name: z.string(), type: z.string() })),
 });
 export type IssueFlowSetup = z.infer<typeof IssueFlowSetupSchema>;
