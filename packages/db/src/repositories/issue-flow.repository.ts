@@ -492,6 +492,25 @@ export function issueFlowRepository(db: Queryable) {
 
     reset,
 
+    /**
+     * Before `statusId` is deleted: a measure whose only `from` status it is loses its `into` too, so it
+     * counts nothing instead of widening to a move from any status. Returns the measures emptied.
+     */
+    async emptyMeasuresLosingLastFrom(ctx: TenantContext, statusId: number): Promise<number> {
+      const s = issue_flow_measure_statuses;
+      const onlyFrom = db
+        .select({ measure_id: s.measure_id })
+        .from(s)
+        .where(and(eq(s.org_id, ctx.orgId), eq(s.side, 'from')))
+        .groupBy(s.measure_id)
+        .having(sql`bool_and(${s.status_id} = ${statusId})`);
+      const rows = await db
+        .delete(s)
+        .where(and(eq(s.org_id, ctx.orgId), eq(s.side, 'into'), inArray(s.measure_id, onlyFrom)))
+        .returning({ measure_id: s.measure_id });
+      return new Set(rows.map(r => r.measure_id)).size;
+    },
+
     async measureCreditingField(ctx: TenantContext, fieldId: number): Promise<{ name: string } | null> {
       const [row] = await db
         .select({ name: issue_flow_measures.name })

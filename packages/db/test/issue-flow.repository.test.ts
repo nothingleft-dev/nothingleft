@@ -109,6 +109,40 @@ describe('issueFlowRepository', () => {
     });
   });
 
+  test('a measure losing its last from status loses its into too; others keep theirs', async () => {
+    await inRolledBackTx(async tx => {
+      const repo = issueFlowRepository(tx);
+      const { ctxA, ctxB, projectA, alice } = await seedIssueWorld(tx);
+      const a = await statusIds(tx, ctxA, projectA);
+      await repo.replace(ctxA, projectA, alice, [
+        measure({ name: 'Only fixed', into: [a('Reopened')], from: [a('Fixed')] }),
+        measure({ name: 'Fixed or closed', into: [a('Reopened')], from: [a('Fixed'), a('Closed')] }),
+        measure({ name: 'Any origin', into: [a('Reopened')] }),
+      ]);
+      expect(await repo.emptyMeasuresLosingLastFrom(ctxB, a('Fixed'))).toBe(0);
+      expect(await repo.emptyMeasuresLosingLastFrom(ctxA, a('Fixed'))).toBe(1);
+      await projectSchemaRepository(tx).remove(ctxA, 'statuses', a('Fixed'));
+      const rows = await repo.listMeasures(ctxA, [projectA]);
+      const links = await repo.listMeasureStatuses(
+        ctxA,
+        rows.map(r => r.id),
+      );
+      const of = (name: string) =>
+        links
+          .filter(l => l.measure_id === rows.find(r => r.name === name)!.id)
+          .map(l => [l.side, l.status_id])
+          .sort();
+      expect(of('Only fixed')).toEqual([]);
+      expect(of('Fixed or closed')).toEqual(
+        [
+          ['from', a('Closed')],
+          ['into', a('Reopened')],
+        ].sort(),
+      );
+      expect(of('Any origin')).toEqual([['into', a('Reopened')]]);
+    });
+  });
+
   test('measureCreditingField names the measure crediting a field, in the caller organisation only', async () => {
     await inRolledBackTx(async tx => {
       const repo = issueFlowRepository(tx);

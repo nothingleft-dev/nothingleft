@@ -222,6 +222,35 @@ describe('saving the setup', () => {
     }
   });
 
+  test('deleting the last from status of a measure leaves it counting nothing', async () => {
+    await w.call(w.admin, 'POST', `/v1/projects/${KEY}/statuses`, { name: 'Verified', category: 'done' });
+    const saved = await w.call(w.admin, 'PUT', url, {
+      measures: [
+        {
+          name: 'Verify failed',
+          color: 'red',
+          event: 'status',
+          into: ['Reopen'],
+          from: ['Verified'],
+          credit: { kind: 'actor' },
+        },
+        {
+          name: 'Test failed',
+          color: 'orange',
+          event: 'status',
+          into: ['Reopen'],
+          from: ['Fixed', 'Verified'],
+          credit: { kind: 'actor' },
+        },
+      ],
+    });
+    expect(saved.statusCode).toBe(200);
+    expect((await w.call(w.admin, 'DELETE', `/v1/projects/${KEY}/statuses/Verified`)).statusCode).toBe(200);
+    const measures = (await w.call(w.admin, 'GET', url)).json().data.measures;
+    expect(measures[0]).toMatchObject({ name: 'Verify failed', into: [], from: null });
+    expect(measures[1]).toMatchObject({ name: 'Test failed', into: ['Reopen'], from: ['Fixed'] });
+  });
+
   test('an archived project is read-only', async () => {
     expect((await w.call(w.admin, 'POST', `/v1/projects/${KEY}/archive`)).statusCode).toBe(200);
     const put = await w.call(w.admin, 'PUT', url, ownerSetup);

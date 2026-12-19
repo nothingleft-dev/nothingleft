@@ -1155,7 +1155,9 @@ issue_flow_measure_statuses(
 ```
 
 - A deleted status drops out of every measure (cascade). A status measure left with no `into`
-  counts nothing.
+  counts nothing. A measure whose last `from` status is deleted loses its `into` rows too, in the
+  same transaction (the status delete calls the issue-flow repository first), so it counts nothing
+  rather than widening to a move from any status.
 - Deleting a custom field a measure credits is refused (`RESTRICT`); archiving is still allowed and
   the field keeps crediting.
 - A project with no rows uses the default setup. Saving replaces the project's whole list in one
