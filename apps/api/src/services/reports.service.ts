@@ -1727,6 +1727,7 @@ export function reportsService(deps: ReportsDeps) {
       const s = await scoped(principal, hints, input, 'report.read');
       const period = await flowPeriod(s, input);
       const interval = input.interval ?? defaultFlowInterval(period.from, period.to);
+      const users = input.users?.length ? await resolveUsers(principal, s, input.users, 'users') : null;
       const setup = await flowSetup(s);
       const measure = setup.heads.findIndex(m => m.name.toLowerCase() === input.measure.toLowerCase());
       if (measure < 0) {
@@ -1756,13 +1757,16 @@ export function reportsService(deps: ReportsDeps) {
         setup.known,
         { measure, credit, bucket: input.bucket },
         { limit: input.limit, offset: input.offset },
+        users ? users.map(u => u.username.toLowerCase()) : null,
       );
       const actorIds = [...new Set(page.rows.flatMap(r => (r.actor_id === null ? [] : [r.actor_id])))];
       const [actors, credits] = await Promise.all([
         memberRefs(s.sc.ctx, actorIds),
         membersByUsername(
           s,
-          page.rows.map(r => r.credit).filter(c => c !== FLOW_SYSTEM && c !== FLOW_NONE),
+          page.rows.flatMap(r =>
+            r.credit === null || r.credit === FLOW_SYSTEM || r.credit === FLOW_NONE ? [] : [r.credit],
+          ),
         ),
       ]);
       const name = setup.heads[measure]!.name;
@@ -1774,7 +1778,7 @@ export function reportsService(deps: ReportsDeps) {
           from: r.from,
           to: r.to,
           actor: r.actor_id === null ? null : (actors.get(r.actor_id) ?? null),
-          credited: credits.get(r.credit) ?? null,
+          credited: r.credit === null ? null : (credits.get(r.credit) ?? null),
         })),
         pagination: {
           total: page.total,

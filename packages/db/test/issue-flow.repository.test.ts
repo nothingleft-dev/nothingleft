@@ -446,6 +446,46 @@ describe('issueFlowRepository — the report', () => {
       ]);
     }));
 
+  test('a drill-down lists each event once, and only the named people’s', () =>
+    inRolledBackTx(async tx => {
+      const w = await flowWorld(tx);
+      const repo = issueFlowRepository(tx);
+      const shared = await w.file(w.casey, '2026-12-01T05:00:00Z');
+      const own = await w.file(w.casey, '2026-12-01T05:00:00Z');
+      await issuesRepository(tx).addAssignees(w.ctxA, shared.id, [w.casey, w.ravi]);
+      await issuesRepository(tx).addAssignees(w.ctxA, own.id, [w.casey]);
+      await w.move(shared.id, w.alice, 'Fixed', 'Closed', '2026-12-15T05:00:00Z');
+      await w.move(own.id, w.alice, 'Fixed', 'Closed', '2026-12-16T05:00:00Z');
+      const matchers = [statusMatcher(1, w.pp, ['closed'], { credit: { kind: 'group', field: 'assignee' } })];
+      const list = (filter: { credit?: string; bucket?: string }, credits: string[] | null = null) =>
+        repo.flowEvents(
+          w.ctxA,
+          w.scope(),
+          everything,
+          window(),
+          matchers,
+          w.known,
+          { measure: 1, ...filter },
+          PAGE,
+          credits,
+        );
+
+      const column = await list({});
+      const distinct = await repo.flowDistinct(w.ctxA, w.scope(), everything, window(), matchers, w.known);
+      expect(column.total).toBe(distinct.find(d => d.bucket === null)!.events);
+      expect(column.rows.map(e => [e.key, e.credit])).toEqual([
+        ['PP-2', 'casey'],
+        ['PP-1', null],
+      ]);
+      const day = await list({ bucket: '2026-12-15' });
+      expect([day.total, day.rows.map(e => e.key)]).toEqual([1, ['PP-1']]);
+      const cell = await list({ credit: 'ravi' });
+      expect(cell.rows.map(e => [e.key, e.credit])).toEqual([['PP-1', 'ravi']]);
+
+      const named = await list({}, ['ravi']);
+      expect([named.total, named.rows.map(e => [e.key, e.credit])]).toEqual([1, [['PP-1', 'ravi']]]);
+    }));
+
   test('system actor', () =>
     inRolledBackTx(async tx => {
       const w = await flowWorld(tx);

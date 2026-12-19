@@ -86,7 +86,7 @@ export interface FlowEventRow {
   from: string | null;
   to: string | null;
   actor_id: number | null;
-  credit: string;
+  credit: string | null;
 }
 
 export interface FlowEventFilter {
@@ -356,7 +356,10 @@ export function issueFlowRepository(db: Queryable) {
       return { rows, totals };
     },
 
-    /** The events behind one measure, optionally one credit and one bucket: newest first. */
+    /**
+     * The events behind one measure, optionally one credit and one bucket: newest first, each event once.
+     * `credit` is null on an event credited to several people.
+     */
     async flowEvents(
       ctx: TenantContext,
       scope: SearchScope,
@@ -366,6 +369,7 @@ export function issueFlowRepository(db: Queryable) {
       known: readonly KnownStatuses[],
       filter: FlowEventFilter,
       page: { limit: number; offset: number },
+      credits: readonly string[] | null = null,
     ): Promise<{ rows: FlowEventRow[]; total: number }> {
       const own = matchers.filter(m => m.measure === filter.measure);
       if (own.length === 0) return { rows: [], total: 0 };
@@ -376,18 +380,20 @@ export function issueFlowRepository(db: Queryable) {
             ? sql`and f.k is null`
             : sql`and f.k = ${filter.credit}`;
       const bucket = filter.bucket === undefined ? sql`` : sql`and f.bucket = ${filter.bucket}`;
-      const source = sql`${flowSource(ctx, scope, query, window, own, known)} f
-          join ${issues} on ${issues.id} = f.issue_id`;
-      const where = sql`where f.measure = ${filter.measure} ${credit} ${bucket}`;
+      const events = sql`(select f.ev, f.issue_id, f.at, f.actor_id, f.old_name, f.new_name,
+          count(*) as people, min(f.k) as k, bool_or(f.k is null) as system
+          from ${flowSource(ctx, scope, query, window, own, known, credits)} f
+          where f.measure = ${filter.measure} ${credit} ${bucket}
+          group by f.ev, f.issue_id, f.at, f.actor_id, f.old_name, f.new_name) e`;
       const [result, count] = await Promise.all([
-        db.execute(sql`select f.issue_id, p.key || '-' || ${issues.key_number} as key,
-            ${issues.title} as title, s.category in (${resolvedCategories}) as resolved, f.at, f.old_name, f.new_name,
-            f.actor_id, f.k
-            from ${source}
+        db.execute(sql`select e.issue_id, p.key || '-' || ${issues.key_number} as key,
+            ${issues.title} as title, s.category in (${resolvedCategories}) as resolved, e.at, e.old_name, e.new_name,
+            e.actor_id, e.people, e.k, e.system
+            from ${events}
+            join ${issues} on ${issues.id} = e.issue_id
             join projects p on p.id = ${issues.project_id}
             join workflow_statuses s on s.id = ${issues.status_id}
-            ${where}
-            order by f.at desc, f.ev desc, f.k
+            order by e.at desc, e.ev desc
             limit ${page.limit} offset ${page.offset}`) as Promise<
           Rows<{
             issue_id: number | string;
@@ -398,10 +404,12 @@ export function issueFlowRepository(db: Queryable) {
             old_name: string | null;
             new_name: string | null;
             actor_id: number | string | null;
+            people: number | string;
             k: string | null;
+            system: boolean;
           }>
         >,
-        db.execute(sql`select count(*)::int as n from ${source} ${where}`) as Promise<Rows<{ n: number }>>,
+        db.execute(sql`select count(*)::int as n from ${events}`) as Promise<Rows<{ n: number }>>,
       ]);
       return {
         rows: result.rows.map(r => ({
@@ -413,7 +421,7 @@ export function issueFlowRepository(db: Queryable) {
           from: r.old_name,
           to: r.new_name,
           actor_id: r.actor_id === null ? null : Number(r.actor_id),
-          credit: toCredit(r.k),
+          credit: num(r.people) > 1 ? null : r.system ? FLOW_SYSTEM : (r.k ?? FLOW_NONE),
         })),
         total: num(count.rows[0]?.n),
       };

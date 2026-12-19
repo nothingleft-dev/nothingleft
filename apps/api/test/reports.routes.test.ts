@@ -645,6 +645,28 @@ describe('issue flow', () => {
     expect(data.unrecognised).toEqual({ count: 0, statuses: [] });
   });
 
+  test('each project counts under its own measure when the merged order differs from its own', async () => {
+    const created = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Alpha Apps', key: 'AA' });
+    if (created.statusCode !== 201) throw new Error(created.body);
+    const setup = await w.call(w.admin, 'PUT', '/v1/projects/AA/issue-flow', {
+      measures: [
+        { name: 'Closed', color: 'green', event: 'status', into: ['Closed'], credit: { kind: 'actor' } },
+        { name: 'Opened', color: 'blue', event: 'created', credit: { kind: 'created_by' } },
+      ],
+    });
+    if (setup.statusCode !== 200) throw new Error(setup.body);
+    const data = await flow(w.admin, { projects: `${PP},AA`, from: '2026-12-07', to: '2026-12-18' });
+    expect(data.measures.map((m: { name: string }) => m.name)).toEqual(['Closed', 'Opened', 'Rejected', 'Reopened']);
+    expect(data.measures[0].rules.map((r: { projects: string[] }) => r.projects)).toEqual([['AA'], [PP]]);
+    expect(data.totals.counts).toEqual([1, 2, 1, 0]);
+    expect(
+      data.rows.map((r: { member: { username: string }; counts: number[] }) => [r.member.username, r.counts]),
+    ).toEqual([
+      [w.admin.username, [1, 0, 0, 0]],
+      [w.contributor.username, [0, 2, 1, 0]],
+    ]);
+  });
+
   test('a sprint gives the period', async () => {
     const prefixed = await flow(w.admin, { sprint: `${PP}/Sprint 24` });
     expect(prefixed.scope.period).toEqual({ from: '2026-12-07', to: '2026-12-18' });
