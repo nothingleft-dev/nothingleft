@@ -43,6 +43,7 @@ export const queryKeys = {
   projectSchema: (key: string, table: SchemaTable) => ['projects', key, 'schema', table] as const,
   customFields: (key: string) => ['projects', key, 'custom-fields'] as const,
   workItemAttributes: (key: string) => ['projects', key, 'work-item-attributes'] as const,
+  issueFlowSetup: (key: string) => ['projects', key, 'issue-flow'] as const,
   deletedIssues: (key: string, offset: number) => ['projects', key, 'deleted-issues', offset] as const,
   imports: (key: string) => ['projects', key, 'imports'] as const,
   importJob: (key: string, id: number | null) => ['projects', key, 'imports', id] as const,
