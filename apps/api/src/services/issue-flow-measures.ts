@@ -150,9 +150,8 @@ const sameRule = (a: MergedRule, m: ResolvedMeasure) =>
   (a.from === null) === (m.from === null);
 
 /**
- * Merges by name, case-insensitively. `perProject` comes in the order that decides each measure's
- * place and colour (the report passes project key order). `byProject` maps each project's own
- * measure positions to merged indexes.
+ * Merges by name, case-insensitively; place and colour come from the first project by key.
+ * `byProject` maps each project's own measure positions to merged indexes.
  */
 export function mergeMeasures(perProject: readonly { key: string; measures: readonly ResolvedMeasure[] }[]): {
   measures: MergedMeasure[];
@@ -163,7 +162,8 @@ export function mergeMeasures(perProject: readonly { key: string; measures: read
   const empties: boolean[][] = [];
   const byProject = new Map<string, number[]>();
 
-  for (const { key, measures } of perProject) {
+  const byKey = [...perProject].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  for (const { key, measures } of byKey) {
     const positions: number[] = [];
     for (const m of measures) {
       const name = m.name.toLowerCase();
@@ -186,7 +186,7 @@ export function mergeMeasures(perProject: readonly { key: string; measures: read
   }
 
   if (merged.length > ISSUE_FLOW_MEASURES_MAX) {
-    const keys = perProject.map(p => p.key);
+    const keys = byKey.map(p => p.key);
     throw new AppError(
       'report.issue_flow.too_many_measures',
       400,

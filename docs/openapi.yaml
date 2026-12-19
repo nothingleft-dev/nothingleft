@@ -3634,6 +3634,8 @@ paths:
         Closed (into any `done` status), Rejected (into any `cancelled` status) and Reopened (from
         any `done` or `cancelled` into any `backlog`, `unstarted` or `started` status), each move
         credited to whoever made it. `statuses` and `person_fields` are what a measure may name.
+        A status measure answering `into: []` counts nothing: its statuses were deleted, or the
+        last of its `from` statuses was.
       tags: [project-schema]
       responses:
         '200':
@@ -3648,7 +3650,9 @@ paths:
         on an archived project. Replaces the whole list. Statuses are named, case-insensitively;
         `credit.field` is the slug (or name) of a `user` or `multi_user` custom field. Saving the
         defaults explicitly freezes their status lists as they are that day. A deleted status drops
-        out of every measure; a status measure left with no `into` counts nothing. Writes
+        out of every measure; a status measure left with no `into` counts nothing, and one whose
+        last `from` status is deleted loses its `into` too rather than counting moves from any
+        status. Writes
         `schema_changed` with `table: issue_flow_measures`.
       tags: [project-schema]
       requestBody:

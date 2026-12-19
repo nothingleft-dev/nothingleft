@@ -133,29 +133,29 @@ describe('mergeMeasures', () => {
   ];
   const mob = defaultMeasures(seeded(2, 100));
 
-  test('merge by name in the given order; a differing rule adds a rule', () => {
+  test('merge by name in project key order; a differing rule adds a rule', () => {
     const { measures, byProject } = mergeMeasures([
       { key: 'PP', measures: ppOwn },
       { key: 'MOB', measures: mob },
     ]);
-    expect(measures.map(m => m.name)).toEqual(['Opened', 'Closed', 'Rejected', 'Test failed', 'Reopened']);
+    expect(measures.map(m => m.name)).toEqual(['Opened', 'Closed', 'Rejected', 'Reopened', 'Test failed']);
     expect(measures[1]!.rules).toEqual([
-      { projects: ['PP'], into: ['closed'], from: null, credit: { kind: 'actor', field: null } },
       { projects: ['MOB'], into: ['fixed', 'closed'], from: null, credit: { kind: 'actor', field: null } },
+      { projects: ['PP'], into: ['closed'], from: null, credit: { kind: 'actor', field: null } },
     ]);
     expect(measures[0]!.rules).toEqual([
-      { projects: ['PP', 'MOB'], into: [], from: null, credit: { kind: 'created_by', field: null } },
+      { projects: ['MOB', 'PP'], into: [], from: null, credit: { kind: 'created_by', field: null } },
     ]);
     expect(measures[2]).toMatchObject({ show_rate: true });
     expect(measures[2]!.rules).toHaveLength(2);
-    expect(byProject.get('PP')).toEqual([0, 1, 2, 3]);
-    expect(byProject.get('MOB')).toEqual([0, 1, 2, 4]);
+    expect(byProject.get('MOB')).toEqual([0, 1, 2, 3]);
+    expect(byProject.get('PP')).toEqual([0, 1, 2, 4]);
   });
 
-  test('name and colour come from the first project that has the name, matched case-insensitively', () => {
+  test('name and colour come from the first project by key, matched case-insensitively', () => {
     const { measures } = mergeMeasures([
-      { key: 'ABC', measures: [status({ name: 'closed', color: 'teal', into: ['closed'] })] },
       { key: 'ZED', measures: [status({ name: 'CLOSED', color: 'red', into: ['closed'] })] },
+      { key: 'ABC', measures: [status({ name: 'closed', color: 'teal', into: ['closed'] })] },
     ]);
     expect(measures).toHaveLength(1);
     expect(measures[0]).toMatchObject({ name: 'closed', color: 'teal' });
