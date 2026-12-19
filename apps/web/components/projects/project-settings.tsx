@@ -24,6 +24,7 @@ import { TimeTrackingSwitch } from '@components/projects/time-tracking-switch';
 import { TimeFields } from '@components/projects/time-fields';
 import { WorkItemAttributes } from '@components/projects/work-item-attributes';
 import { CustomFieldsSettings } from '@components/projects/custom-fields-settings';
+import { IssueFlowSettings } from '@components/projects/issue-flow-settings';
 import { BoardSettings } from '@components/agile/board-settings';
 import { RepositoriesSettings } from '@components/projects/repositories-settings';
 import { AutomationsSettings } from '@components/projects/automations/automations-settings';
@@ -39,6 +40,7 @@ const TABS = [
   { value: 'priorities', label: 'Priorities' },
   { value: 'types', label: 'Types' },
   { value: 'fields', label: 'Fields' },
+  { value: 'issue-flow', label: 'Issue flow' },
   { value: 'time-tracking', label: 'Time tracking' },
   { value: 'boards', label: 'Boards' },
   { value: 'repositories', label: 'Repositories' },
@@ -126,6 +128,8 @@ export function ProjectSettings({ projectKey }: { projectKey: string }) {
         ) : null}
 
         {tab === 'fields' ? <CustomFieldsSettings projectKey={projectKey} canEdit={canEdit} /> : null}
+
+        {tab === 'issue-flow' ? <IssueFlowSettings projectKey={projectKey} readOnlyReason={readOnlyReason} /> : null}
 
         {tab === 'time-tracking' ? (
           <>
@@ -269,7 +273,7 @@ function ProjectSettingsSkeleton() {
           <Skeleton className="h-3.5 w-8" />
         </div>
         <div className="flex h-11 items-center gap-6 overflow-hidden border-b">
-          {[52, 60, 62, 40, 40, 92, 48, 88, 84, 50, 46, 96].map((width, i) => (
+          {[52, 60, 62, 40, 40, 64, 92, 48, 88, 84, 50, 46, 96].map((width, i) => (
             <Skeleton key={i} className="h-3.5 flex-none" style={{ width }} />
           ))}
         </div>
