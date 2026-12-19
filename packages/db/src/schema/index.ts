@@ -40,6 +40,7 @@ export * from './custom-field-applies-to.ts';
 export * from './custom-field-options.ts';
 export * from './issue-field-values.ts';
 export * from './work-item-attributes.ts';
+export * from './issue-flow-measures.ts';
 export * from './work-item-attribute-values.ts';
 export * from './work-item-values.ts';
 export * from './articles.ts';
