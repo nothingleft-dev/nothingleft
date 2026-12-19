@@ -15,6 +15,7 @@ export const REPORT_PARAMS: Record<ReportName, readonly string[]> = {
   time: [...SCOPE, ...PERIOD, 'group_by'],
   gantt: ['project', 'q', 'view', 'group_by'],
   timesheet: [...SCOPE, ...PERIOD, 'users'],
+  'issue-flow': [...SCOPE, ...PERIOD, 'sprint', 'interval', 'users'],
 };
 
 /** Values the URL leaves out: the API's defaults, and the web's choice where the API has none. */
@@ -28,6 +29,7 @@ export const REPORT_DEFAULTS: Record<ReportName, Readonly<Record<string, string>
   time: { group_by: 'work_type' },
   gantt: { group_by: 'none' },
   timesheet: {},
+  'issue-flow': {},
 };
 
 /** `/timesheets` means the viewer until someone else is chosen; `*` is everyone. */

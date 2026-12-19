@@ -16,6 +16,7 @@ import {
   type ReportScope,
   type TimeReport,
   type TimesheetReport,
+  type IssueFlowReport,
   type TimesheetWorkItem,
 } from '@nothingleft/types';
 import * as arg from '../args.ts';
@@ -39,6 +40,7 @@ const ARGUMENTS: Record<ReportName, { takes: readonly string[]; needs: readonly 
   time: { takes: [...SCOPE, ...PERIOD, 'group_by'], needs: [] },
   gantt: { takes: ['project', 'query', 'view', 'group_by'], needs: ['project'] },
   timesheet: { takes: [...SCOPE, ...PERIOD, 'users', 'user', 'limit', 'offset'], needs: [] },
+  'issue-flow': { takes: [...SCOPE, ...PERIOD, 'users'], needs: [] },
 };
 
 const TITLES: Record<ReportName, string> = {
@@ -51,6 +53,7 @@ const TITLES: Record<ReportName, string> = {
   time: 'Time report',
   gantt: 'Gantt chart',
   timesheet: 'Timesheet',
+  'issue-flow': 'Issue flow',
 };
 
 const fieldArg = (what: string) => z.string().trim().min(1).max(60).describe(what);
@@ -387,6 +390,7 @@ const RENDER: { [N in ReportName]: (report: never) => string } = {
   time: renderTime,
   gantt: renderGantt,
   timesheet: renderTimesheet,
+  'issue-flow': (r: IssueFlowReport) => r.empty?.message ?? '',
 };
 
 export const runReport = defineTool({

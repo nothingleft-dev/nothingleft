@@ -268,6 +268,7 @@ export const REPORT_NAMES = [
   'time',
   'gantt',
   'timesheet',
+  'issue-flow',
 ] as const;
 export type ReportName = (typeof REPORT_NAMES)[number];
 export const ISSUE_FLOW_MEASURES_MAX = 8;

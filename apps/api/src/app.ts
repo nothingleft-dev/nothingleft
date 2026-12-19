@@ -521,6 +521,14 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
     redis: app.redis,
     onSnapshot: orgId => reportResults.bump(orgId),
   });
+  const issueFlow = issueFlowService({
+    access,
+    issueFlow: repos.issueFlow,
+    schema: repos.schema,
+    customFields: repos.customFields,
+    inTransaction: inTenantTransaction,
+    analytics,
+  });
   const reports = reportsService({
     access,
     search,
@@ -531,6 +539,8 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
     savedViews: repos.savedViews,
     organizations: repos.organizations,
     workItemAttributes: repos.workItemAttributes,
+    issueFlow: repos.issueFlow,
+    issueFlowMeasures: issueFlow,
     cache: reportResults,
     analytics,
     redis: app.redis,
@@ -836,14 +846,7 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
       inTransaction: inTenantTransaction,
       analytics,
     }),
-    issueFlow: issueFlowService({
-      access,
-      issueFlow: repos.issueFlow,
-      schema: repos.schema,
-      customFields: repos.customFields,
-      inTransaction: inTenantTransaction,
-      analytics,
-    }),
+    issueFlow,
     search,
     issues,
     comments: commentsService({

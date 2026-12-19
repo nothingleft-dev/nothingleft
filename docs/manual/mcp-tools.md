@@ -1067,7 +1067,7 @@ Runs one of nine reports and returns its table with the chart's series, the same
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `report` | `issues-per-assignee` · `issues-per-project` · `issues-per-field` · `matrix` · `burndown` · `average-age` · `time` · `gantt` · `timesheet` | yes | Each argument below names the reports it applies to. |
+| `report` | `issues-per-assignee` · `issues-per-project` · `issues-per-field` · `matrix` · `burndown` · `average-age` · `time` · `gantt` · `timesheet` · `issue-flow` | yes | Each argument below names the reports it applies to. |
 | `query` | string |  | Scope in the query language, e.g. `type: Bug #Unresolved`. |
 | `view` | string |  | A saved view by name, ANDed with `query`. |
 | `projects` | list of string |  | Narrow to these project keys. |
