@@ -97,9 +97,10 @@ export const GanttQuerySchema = z.object({
   view: ReportScopeQuerySchema.shape.view,
   group_by: z.enum(GANTT_GROUPS).default('none'),
 });
+export const ReportUsersSchema = commaList(UsernameSchema, REPORT_MAX_USERS);
 export const TimesheetQuerySchema = ReportScopeQuerySchema.merge(ReportPeriodQuerySchema).extend({
   // Absent: everyone with time in the period.
-  users: commaList(UsernameSchema, REPORT_MAX_USERS).optional(),
+  users: ReportUsersSchema.optional(),
 });
 export const TimesheetWorkItemsQuerySchema = ReportScopeQuerySchema.merge(ReportPeriodQuerySchema).extend({
   user: UsernameSchema,
@@ -170,7 +171,7 @@ export type ReportGroup = z.infer<typeof ReportGroupSchema>;
 
 const FoldedSchema = z.object({ count: z.number().int(), groups: z.number().int() }).nullable();
 
-const ReportBaseSchema = z.object({
+export const ReportBaseSchema = z.object({
   scope: ReportScopeSchema,
   empty: ReportEmptySchema.nullable(),
   generated_at: z.string(),

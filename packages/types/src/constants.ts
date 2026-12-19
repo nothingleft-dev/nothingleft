@@ -270,6 +270,12 @@ export const REPORT_NAMES = [
   'timesheet',
 ] as const;
 export type ReportName = (typeof REPORT_NAMES)[number];
+export const ISSUE_FLOW_MEASURES_MAX = 8;
+export const ISSUE_FLOW_MEASURE_NAME_MAX = 40;
+export const ISSUE_FLOW_INTERVALS = ['day', 'week', 'month'] as const;
+export type IssueFlowInterval = (typeof ISSUE_FLOW_INTERVALS)[number];
+export const ISSUE_FLOW_CREDIT_KINDS = ['actor', 'created_by', 'assignee', 'field'] as const;
+export type IssueFlowCreditKind = (typeof ISSUE_FLOW_CREDIT_KINDS)[number];
 // Chart series before the rest fold into Other (DESIGN-SYSTEM § 3.5).
 export const REPORT_SERIES_MAX = 8;
 export const REPORT_MAX_GROUPS = 500;
