@@ -171,6 +171,7 @@ export function IssueFlowSettings({ projectKey, readOnlyReason }: IssueFlowSetti
   const setup = useIssueFlowSetup(projectKey);
   const schemaStatuses = useSchemaValues(projectKey, 'statuses');
   const save = useSaveIssueFlowSetup(projectKey);
+  const saveFromEditor = useSaveIssueFlowSetup(projectKey, { drawEarly: false });
   const reset = useResetIssueFlowSetup(projectKey);
   const [editing, setEditing] = useState<{ name: string | null } | null>(null);
   const [failure, setFailure] = useState<{ where: 'list' | 'editor'; error: unknown } | null>(null);
@@ -216,7 +217,7 @@ export function IssueFlowSettings({ projectKey, readOnlyReason }: IssueFlowSetti
       return;
     }
     setFailure(null);
-    save.mutate(
+    (where === 'editor' ? saveFromEditor : save).mutate(
       { measures: list },
       {
         onSuccess: () => {
@@ -295,7 +296,7 @@ export function IssueFlowSettings({ projectKey, readOnlyReason }: IssueFlowSetti
         statuses={data.statuses}
         look={look}
         personFields={data.person_fields}
-        pending={save.isPending}
+        pending={saveFromEditor.isPending}
         failure={failure?.where === 'editor' ? failure.error : null}
         onCancel={() => {
           setEditing(null);

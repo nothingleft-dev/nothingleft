@@ -58,8 +58,13 @@ function useSetupWrite<TInput>(
   });
 }
 
-export const useSaveIssueFlowSetup = (projectKey: string) =>
-  useSetupWrite(projectKey, (body: PutIssueFlowSetup) => putIssueFlowSetup(projectKey, body).then(r => r.data), drawn);
+// `drawEarly: false` for the measure editor: a drawn rename would unmount it, and a refusal would remount it without the draft.
+export const useSaveIssueFlowSetup = (projectKey: string, { drawEarly = true }: { drawEarly?: boolean } = {}) =>
+  useSetupWrite(
+    projectKey,
+    (body: PutIssueFlowSetup) => putIssueFlowSetup(projectKey, body).then(r => r.data),
+    drawEarly ? drawn : undefined,
+  );
 
 // The defaults resolve from the project's statuses on the server, so nothing is drawn early.
 export const useResetIssueFlowSetup = (projectKey: string) =>
