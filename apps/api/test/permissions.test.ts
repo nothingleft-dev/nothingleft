@@ -176,6 +176,31 @@ describe('custom fields', () => {
   });
 });
 
+// Issue flow (19 Dec 2026): the setup is read with the project and changed with its statuses.
+describe('issue flow setup', () => {
+  const expected: Record<Level, boolean> = {
+    observer: false,
+    contributor: false,
+    project_admin: true,
+    org_admin: true,
+    org_owner: true,
+  };
+  for (const level of LEVELS) {
+    test(`${level}: read true, save and reset ${expected[level]}`, () => {
+      const scope = membershipFor(level);
+      expect(can(session, 'project.read', scope)).toBe(true);
+      expect(can(session, 'project.schema.manage', scope)).toBe(expected[level]);
+    });
+  }
+
+  test('a token saves with admin:project and reads with issues:read', () => {
+    const admin = membershipFor('project_admin');
+    expect(can(pat(['issues:read']), 'project.read', admin)).toBe(true);
+    expect(missingScope(pat(['issues:read']), 'project.schema.manage', admin)).toBe('admin:project');
+    expect(can(pat(['admin:project']), 'project.schema.manage', admin)).toBe(true);
+  });
+});
+
 // Phase 3.5: drafts are the author's and Project Admins'; published articles every member's.
 describe('knowledge base', () => {
   const expected: Record<

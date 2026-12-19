@@ -12,6 +12,7 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { ISSUE_FLOW_CREDIT_KINDS } from '@nothingleft/types';
 import { oneOf } from '../check.ts';
 import { custom_fields } from './custom-fields.ts';
 import { organizations } from './organizations.ts';
@@ -20,7 +21,6 @@ import { users } from './users.ts';
 import { workflow_statuses } from './workflow-statuses.ts';
 
 const ISSUE_FLOW_EVENTS = ['created', 'status'] as const;
-const ISSUE_FLOW_CREDITS = ['actor', 'created_by', 'assignee', 'field'] as const;
 const ISSUE_FLOW_SIDES = ['into', 'from'] as const;
 
 export const issue_flow_measures = pgTable(
@@ -62,7 +62,7 @@ export const issue_flow_measures = pgTable(
     unique('issue_flow_measures_id_project_unique').on(t.id, t.project_id),
     uniqueIndex('issue_flow_measures_project_lower_name_unique').on(t.project_id, sql`lower(${t.name})`),
     check('issue_flow_measures_event_check', oneOf(t.event, ISSUE_FLOW_EVENTS)),
-    check('issue_flow_measures_credit_check', oneOf(t.credit, ISSUE_FLOW_CREDITS)),
+    check('issue_flow_measures_credit_check', oneOf(t.credit, ISSUE_FLOW_CREDIT_KINDS)),
     check('issue_flow_measures_credit_field_check', sql`(${t.credit} = 'field') = (${t.credit_field_id} is not null)`),
     check('issue_flow_measures_rate_check', sql`${t.event} = 'status' or not ${t.show_rate}`),
     check('issue_flow_measures_position_check', sql`${t.position} between 0 and 7`),

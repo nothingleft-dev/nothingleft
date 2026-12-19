@@ -199,9 +199,10 @@ because those pages poll every 30 seconds.
 
 `custom_field_created` (type, required, has a default, scoped to types, option count),
 `custom_field_archived` (type), `custom_field_values_set` (how many fields one issue write
-changed, and `via`), `work_item_attribute_created` (value count) and `time_fields_changed`
+changed, and `via`), `work_item_attribute_created` (value count), `issue_flow_setup_saved`
+(how many measures, whether it was a reset to the defaults, `via`) and `time_fields_changed`
 (built-in or custom, for each); `issues_searched` carries `custom_attribute_count`. Never a
-field's name, slug, option or value.
+field's name, slug, option or value, or a measure's name or statuses.
 
 ### Knowledge base
 

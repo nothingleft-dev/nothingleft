@@ -4,6 +4,7 @@ import {
   ISSUE_FLOW_INTERVALS,
   ISSUE_FLOW_MEASURE_NAME_MAX,
   ISSUE_FLOW_MEASURES_MAX,
+  LABEL_COLORS,
   PALETTE_HUES,
   STATUS_CATEGORIES,
 } from './constants.ts';
@@ -68,18 +69,21 @@ export const IssueFlowMeasureInputSchema = z
   });
 export type IssueFlowMeasureInput = z.input<typeof IssueFlowMeasureInputSchema>;
 
-export const PutIssueFlowSetupSchema = z
-  .object({ measures: z.array(IssueFlowMeasureInputSchema).min(1).max(ISSUE_FLOW_MEASURES_MAX) })
-  .superRefine(({ measures }, ctx) => {
-    const seen = new Set<string>();
-    measures.forEach((m, i) => {
-      const key = m.name.toLowerCase();
-      if (seen.has(key)) ctx.addIssue({ code: 'custom', path: ['measures', i, 'name'] });
-      seen.add(key);
-    });
-    const created = measures.flatMap((m, i) => (m.event === 'created' ? [i] : []));
-    for (const i of created.slice(1)) ctx.addIssue({ code: 'custom', path: ['measures', i, 'event'] });
+// The route takes this one: the service answers the list-wide rules below with their own error codes.
+export const PutIssueFlowSetupBodySchema = z.object({
+  measures: z.array(IssueFlowMeasureInputSchema).min(1).max(ISSUE_FLOW_MEASURES_MAX),
+});
+
+export const PutIssueFlowSetupSchema = PutIssueFlowSetupBodySchema.superRefine(({ measures }, ctx) => {
+  const seen = new Set<string>();
+  measures.forEach((m, i) => {
+    const key = m.name.toLowerCase();
+    if (seen.has(key)) ctx.addIssue({ code: 'custom', path: ['measures', i, 'name'] });
+    seen.add(key);
   });
+  const created = measures.flatMap((m, i) => (m.event === 'created' ? [i] : []));
+  for (const i of created.slice(1)) ctx.addIssue({ code: 'custom', path: ['measures', i, 'event'] });
+});
 export type PutIssueFlowSetup = z.output<typeof PutIssueFlowSetupSchema>;
 
 export const IssueFlowSetupSchema = z.object({
@@ -87,7 +91,7 @@ export const IssueFlowSetupSchema = z.object({
   is_default: z.boolean(),
   can_edit: z.boolean(),
   measures: z.array(IssueFlowMeasureSchema),
-  statuses: z.array(z.object({ name: z.string(), category: z.enum(STATUS_CATEGORIES), color: z.enum(PALETTE_HUES) })),
+  statuses: z.array(z.object({ name: z.string(), category: z.enum(STATUS_CATEGORIES), color: z.enum(LABEL_COLORS) })),
   person_fields: z.array(z.object({ slug: z.string(), name: z.string(), type: z.string() })),
 });
 export type IssueFlowSetup = z.infer<typeof IssueFlowSetupSchema>;

@@ -11,6 +11,7 @@ import {
   boardsRepository,
   customFieldsRepository,
   workItemAttributesRepository,
+  issueFlowRepository,
   articlesRepository,
   articleSearchRepository,
   reportsRepository,
@@ -112,6 +113,7 @@ import reportsRoutes from '@routes/reports';
 import projectSchemaRoutes from '@routes/project-schema';
 import customFieldsRoutes from '@routes/custom-fields';
 import workItemAttributesRoutes from '@routes/work-item-attributes';
+import issueFlowRoutes from '@routes/issue-flow';
 import sprintsRoutes from '@routes/sprints';
 import articlesRoutes from '@routes/articles';
 import boardsRoutes from '@routes/boards';
@@ -141,6 +143,7 @@ import { reportCache } from '@services/report-cache';
 import { projectSchemaService } from '@services/project-schema.service';
 import { customFieldsService } from '@services/custom-fields.service';
 import { workItemAttributesService } from '@services/work-item-attributes.service';
+import { issueFlowService } from '@services/issue-flow.service';
 import { membersService } from '@services/members.service';
 import { organizationsService } from '@services/organizations.service';
 import { projectsService } from '@services/projects.service';
@@ -258,6 +261,7 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
     boards: boardsRepository(db),
     customFields: customFieldsRepository(db),
     workItemAttributes: workItemAttributesRepository(db),
+    issueFlow: issueFlowRepository(db),
     articles: articlesRepository(db),
     articleSearch: articleSearchRepository(db),
     reports: reportsRepository(db),
@@ -297,6 +301,7 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
     boards: boardsRepository(q),
     customFields: customFieldsRepository(q),
     workItemAttributes: workItemAttributesRepository(q),
+    issueFlow: issueFlowRepository(q),
     articles: articlesRepository(q),
     oneTimeTokens: oneTimeTokensRepository(q),
     organizationPurge: organizationPurgeRepository(q),
@@ -831,6 +836,14 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
       inTransaction: inTenantTransaction,
       analytics,
     }),
+    issueFlow: issueFlowService({
+      access,
+      issueFlow: repos.issueFlow,
+      schema: repos.schema,
+      customFields: repos.customFields,
+      inTransaction: inTenantTransaction,
+      analytics,
+    }),
     search,
     issues,
     comments: commentsService({
@@ -963,6 +976,7 @@ export async function buildApp(env: Env, opts: BuildOptions = {}) {
   await app.register(projectSchemaRoutes, { schema: services.schema });
   await app.register(customFieldsRoutes, { customFields: services.customFields });
   await app.register(workItemAttributesRoutes, { workItemAttributes: services.workItemAttributes });
+  await app.register(issueFlowRoutes, { issueFlow: services.issueFlow });
   await app.register(issuesRoutes, { issues: services.issues, search: services.search });
   await app.register(commentsRoutes, { comments: services.comments });
   await app.register(workItemsRoutes, { workItems: services.workItems });

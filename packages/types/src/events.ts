@@ -178,6 +178,11 @@ export const EventCatalogue = {
     via: z.enum(['session', 'pat', 'mcp']),
     value_count: z.number().int().nonnegative(),
   }),
+  issue_flow_setup_saved: z.object({
+    via: z.enum(['session', 'pat', 'mcp']),
+    measure_count: z.number().int().nonnegative(),
+    reset: z.boolean(),
+  }),
   time_fields_changed: z.object({
     estimation: z.enum(['builtin', 'custom']),
     spent_time: z.enum(['builtin', 'custom']),

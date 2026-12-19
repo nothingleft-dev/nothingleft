@@ -13,6 +13,7 @@ import type {
   GitLinksRepository,
   GitRepositoriesRepository,
   ImportJobsRepository,
+  IssueFlowRepository,
   IssueActivityRepository,
   IssueLinksRepository,
   IssuesRepository,
@@ -52,6 +53,7 @@ export interface TenantRepos {
   boards: BoardsRepository;
   customFields: CustomFieldsRepository;
   workItemAttributes: WorkItemAttributesRepository;
+  issueFlow: IssueFlowRepository;
   articles: ArticlesRepository;
   oneTimeTokens: OneTimeTokensRepository;
   organizationPurge: OrganizationPurgeRepository;

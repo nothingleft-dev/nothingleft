@@ -88,6 +88,11 @@ Reading fields is *Read project*. Work item attributes and their values are mana
 statuses, priorities, types, work types*; choosing a value when logging time follows the time
 tracking rows. Nothing is writable in an archived project.
 
+How the issue flow setup applies (19 Dec 2026): saving a project's issue flow measures and
+resetting them to the defaults are *Manage statuses, priorities, types, work types*; a token
+needs `admin:project`. Reading the setup is *Read project*. Nothing is writable in an archived
+project.
+
 ### Issues
 
 | Capability | Observer | Contributor | Project Admin | Org Admin | Org Owner |
