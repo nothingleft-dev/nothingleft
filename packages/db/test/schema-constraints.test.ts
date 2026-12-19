@@ -597,7 +597,7 @@ describe('numbers and dates stay in range', () => {
 describe('issue flow measures', () => {
   test('names, credit, rate, position and project-bound links are enforced', async () => {
     await inRolledBackTx(async tx => {
-      const { ctxA, orgA, projectA, alice } = await seedIssueWorld(tx);
+      const { ctxA, orgA, orgB, projectA, projectB, alice } = await seedIssueWorld(tx);
       const field = await customFieldsRepository(tx).insert(ctxA, projectA, {
         name: 'Reviewer',
         slug: 'reviewer',
@@ -636,12 +636,22 @@ describe('issue flow measures', () => {
         sql`insert into issue_flow_measure_statuses (measure_id, status_id, side, project_id, org_id)
             values (${kept.id}, ${statusId}, 'into', ${projectId}, ${orgA})`;
       await tx.execute(link(status.id, projectA));
+      const foreignStatus = (
+        await tx.execute(sql`select id from workflow_statuses where project_id = ${projectB} limit 1`)
+      ).rows[0] as { id: number };
+      expect(foreignStatus).toBeDefined();
       await expectRefusals(tx, [
         [
           'issue_flow_measure_statuses_status_fk',
           FK,
           sql`insert into issue_flow_measure_statuses (measure_id, status_id, side, project_id, org_id)
-              select ${kept.id}, s.id, 'from', ${projectA}, ${orgA} from workflow_statuses s where s.project_id <> ${projectA} limit 1`,
+              values (${kept.id}, ${foreignStatus.id}, 'from', ${projectA}, ${orgA})`,
+        ],
+        [
+          'issue_flow_measure_statuses_measure_org_fk',
+          FK,
+          sql`insert into issue_flow_measure_statuses (measure_id, status_id, side, project_id, org_id)
+              values (${kept.id}, ${status.id}, 'from', ${projectA}, ${orgB})`,
         ],
         ['issue_flow_measures_credit_field_fk', FK, sql`delete from custom_fields where id = ${field.id}`],
       ]);

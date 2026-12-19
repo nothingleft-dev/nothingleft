@@ -164,7 +164,7 @@ The full list of these integrity keys:
 | `custom_fields` | `(id, org_id)`, `(id, project_id)` | `(project_id, org_id)` → `projects` |
 | `custom_field_applies_to`, `custom_field_options`, `issue_field_values` | options `(id, field_id)` | `custom_field_applies_to` `(project_id, org_id)` → `projects`; the rest in [`custom_fields`](#custom_fields) |
 | `work_item_attributes` | `(id, org_id)`, `(id, project_id)` | `(project_id, org_id)` → `projects` |
-| `issue_flow_measures`, `issue_flow_measure_statuses` | measures `(id, org_id)`, `(id, project_id)` | `issue_flow_measures` `(project_id, org_id)` → `projects`, `(credit_field_id, project_id)` → `custom_fields` (`RESTRICT`); statuses `(measure_id, project_id)` → measures, `(status_id, project_id)` → `workflow_statuses`, both cascade; see [`issue_flow_measures`](#issue_flow_measures) |
+| `issue_flow_measures`, `issue_flow_measure_statuses` | measures `(id, org_id)`, `(id, project_id)` | `issue_flow_measures` `(project_id, org_id)` → `projects`, `(credit_field_id, project_id)` → `custom_fields` (`RESTRICT`); statuses `(measure_id, project_id)` and `(measure_id, org_id)` → measures, `(status_id, project_id)` → `workflow_statuses`, both cascade; see [`issue_flow_measures`](#issue_flow_measures) |
 | `work_item_attribute_values`, `work_item_values` | values `(id, attribute_id)` | see [`work_items`](#work_items) |
 | `articles` | `(id, org_id)`, `(id, project_id)` | `(project_id, org_id)` → `projects`; `(parent_id, project_id)` → `articles` |
 | `article_tags`, `article_stars`, `article_watchers`, `article_issue_refs` | — | `(article_id, org_id)` → `articles`; `article_tags` also `(tag_id, org_id)` → `tags` |
@@ -1149,6 +1149,7 @@ issue_flow_measure_statuses(
   PRIMARY KEY (measure_id, side, status_id),
   CHECK (side IN ('into','from')),
   FOREIGN KEY (measure_id, project_id) → issue_flow_measures (id, project_id) ON DELETE CASCADE,
+  FOREIGN KEY (measure_id, org_id) → issue_flow_measures (id, org_id) ON DELETE CASCADE,
   FOREIGN KEY (status_id, project_id) → workflow_statuses (id, project_id) ON DELETE CASCADE
 )
 ```
@@ -1158,7 +1159,7 @@ issue_flow_measure_statuses(
 - Deleting a custom field a measure credits is refused (`RESTRICT`); archiving is still allowed and
   the field keeps crediting.
 - A project with no rows uses the default setup. Saving replaces the project's whole list in one
-  transaction. `org_id` on `issue_flow_measure_statuses` is stamped by the service.
+  transaction.
 - No index beyond the unique ones (rule 5).
 
 ### `issue_stars`, `issue_votes`, `issue_watchers`

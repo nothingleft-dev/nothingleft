@@ -88,6 +88,11 @@ export const issue_flow_measure_statuses = pgTable(
       name: 'issue_flow_measure_statuses_measure_fk',
     }).onDelete('cascade'),
     foreignKey({
+      columns: [t.measure_id, t.org_id],
+      foreignColumns: [issue_flow_measures.id, issue_flow_measures.org_id],
+      name: 'issue_flow_measure_statuses_measure_org_fk',
+    }).onDelete('cascade'),
+    foreignKey({
       columns: [t.status_id, t.project_id],
       foreignColumns: [workflow_statuses.id, workflow_statuses.project_id],
       name: 'issue_flow_measure_statuses_status_fk',

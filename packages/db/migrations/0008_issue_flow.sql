@@ -34,6 +34,7 @@ CREATE TABLE "issue_flow_measures" (
 --> statement-breakpoint
 ALTER TABLE "issue_flow_measure_statuses" ADD CONSTRAINT "issue_flow_measure_statuses_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "issue_flow_measure_statuses" ADD CONSTRAINT "issue_flow_measure_statuses_measure_fk" FOREIGN KEY ("measure_id","project_id") REFERENCES "public"."issue_flow_measures"("id","project_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "issue_flow_measure_statuses" ADD CONSTRAINT "issue_flow_measure_statuses_measure_org_fk" FOREIGN KEY ("measure_id","org_id") REFERENCES "public"."issue_flow_measures"("id","org_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "issue_flow_measure_statuses" ADD CONSTRAINT "issue_flow_measure_statuses_status_fk" FOREIGN KEY ("status_id","project_id") REFERENCES "public"."workflow_statuses"("id","project_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "issue_flow_measures" ADD CONSTRAINT "issue_flow_measures_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "issue_flow_measures" ADD CONSTRAINT "issue_flow_measures_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint

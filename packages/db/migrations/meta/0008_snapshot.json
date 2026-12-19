@@ -1,5 +1,5 @@
 {
-  "id": "d6c3abeb-0682-4d52-94da-69eb08abb807",
+  "id": "5461d8db-146f-4750-825e-c8e2c30e3aa7",
   "prevId": "b5780a2c-c2f3-44af-b0e0-e4eed2f7b5e0",
   "version": "7",
   "dialect": "postgresql",
@@ -6729,6 +6729,21 @@
           "columnsTo": [
             "id",
             "project_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "issue_flow_measure_statuses_measure_org_fk": {
+          "name": "issue_flow_measure_statuses_measure_org_fk",
+          "tableFrom": "issue_flow_measure_statuses",
+          "tableTo": "issue_flow_measures",
+          "columnsFrom": [
+            "measure_id",
+            "org_id"
+          ],
+          "columnsTo": [
+            "id",
+            "org_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
