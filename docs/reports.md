@@ -311,6 +311,7 @@ organisation's calendar, and a closing `Total` row where the report has totals:
 | Time | `group, value, spent, spent_minutes, estimate, estimate_minutes, difference, difference_minutes, share` |
 | Gantt | `key, title, group, start_date, due_date, status, assignees, depends_on, scheduled` (missing dates follow, `scheduled` false) |
 | Timesheet | `user, username, <each date>, total, total_minutes` |
+| Issue flow | `user, username, <each measure name in snake_case>, <rated measure>_of, <rated measure>_rate` |
 
 A number keeps its sign; formula-leading text is quoted, as in every CSV.
 
@@ -527,8 +528,9 @@ work types* ([permissions.md](./permissions.md)) and land in the audit log as a 
   its completion, to today while active, or to its end date while planned. At most 366 days;
   This week by default. Days are the caller's timezone; weeks start on the organisation's day.
   A sprint together with a period is `400 report.issue_flow.sprint_and_period`; a sprint with no
-  start is `400 report.issue_flow.sprint_not_started`; a name no project in scope has is
-  `400 report.issue_flow.unknown_sprint` with `PROJ/<name>` choices in `valid_values`.
+  start is `400 report.issue_flow.sprint_not_started`. A bare name with several projects in
+  scope, or a key not in scope, is `400 report.issue_flow.unknown_sprint` with `PROJ/<name>`
+  choices in `valid_values`; a name the project lacks is `400 report.unknown_sprint`.
 - **Interval** for the trend: `day`, `week` or `month`; by default `day` up to 31 days, `week`
   up to 183, else `month`. Buckets are calendar ranges clipped to the period.
 - **Credit** resolves per event: `actor` is the row's actor, `created_by` the issue's creator,

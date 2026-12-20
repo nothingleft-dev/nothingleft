@@ -336,7 +336,7 @@ export const REPORT_FAMILIES: ReportFamily[] = [
           'Per person, for today, a week, a sprint or any period: issues opened, closed, rejected and reopened. Each project can redefine the measures by its own statuses, and show a rate such as 5 of 18 filed bugs rejected.',
       },
     ],
-    link: { href: '/features/issue-tracking', label: 'Issue tracking' },
+    link: { href: `${REPORTS_MANUAL_PATH}#issue-flow`, label: 'Issue flow in the manual' },
   },
   {
     name: 'Time',

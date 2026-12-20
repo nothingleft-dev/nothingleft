@@ -185,8 +185,8 @@ picked), **This month** or a range of your own, up to 366 days. **People** names
 want to see - anyone in the organisation - and a person you name with nothing recorded still gets
 a row of zeros, so you can see who has nothing to show. A sentence says who each measure
 credits; then comes one figure per measure for the whole period, with *on 9 issues* under it
-when some issues moved more than once; then the trend by day, week or month (left out for a
-single day); then the table. Click a heading to sort by it - until you do, the first measure
+when some issues moved more than once; then the trend by day, week or month (left out when the
+period is a single day, week or month at that scale); then the table. Click a heading to sort by it - until you do, the first measure
 sorts highest first - and the **ⓘ** beside a measure says exactly what it counts. Click a count
 to see the events behind it, 50 at a time: the issue, when it moved, and from which status. Each
 project can change what its measures count ([Setting up Issue flow](#setting-up-issue-flow)).
