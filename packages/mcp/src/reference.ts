@@ -67,7 +67,7 @@ export const TOOL_GROUPS: Record<string, readonly ToolName[]> = {
     'delete_article',
     'restore_article',
   ],
-  Reports: ['run_report'],
+  Reports: ['run_report', 'list_issue_flow_events', 'get_issue_flow_setup', 'set_issue_flow_setup'],
   Notifications: [
     'list_notifications',
     'mark_notifications_read',

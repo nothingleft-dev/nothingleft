@@ -85,7 +85,7 @@ import {
   searchArticles,
   updateArticle,
 } from './articles.ts';
-import { runReport } from './reports.ts';
+import { getIssueFlowSetup, listIssueFlowEvents, runReport, setIssueFlowSetup } from './reports.ts';
 import { listFiles } from './storage.ts';
 import {
   getIssueDevelopment,
@@ -203,6 +203,9 @@ export const TOOLS = [
   deleteArticle,
   restoreArticle,
   runReport,
+  listIssueFlowEvents,
+  getIssueFlowSetup,
+  setIssueFlowSetup,
   listNotifications,
   markNotificationsRead,
   getNotificationPreferences,
