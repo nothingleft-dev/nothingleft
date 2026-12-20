@@ -157,9 +157,9 @@ function IssueFlowSettingsLink({ picked }: { picked: string }) {
   const label = <span className="max-sm:sr-only">Issue flow settings</span>;
   if (targets.length === 1)
     return (
-      <Button variant="outline" size="xs" asChild>
+      <Button variant="outline" size="sm" asChild>
         <Link href={issueFlowSettings(targets[0]!.key)}>
-          <Settings className="size-3.5" />
+          <Settings />
           {label}
         </Link>
       </Button>
@@ -167,10 +167,10 @@ function IssueFlowSettingsLink({ picked }: { picked: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="xs">
-          <Settings className="size-3.5" />
+        <Button variant="outline" size="sm">
+          <Settings />
           {label}
-          <ChevronDown className="size-3.5 text-text-muted" />
+          <ChevronDown className="text-text-muted" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

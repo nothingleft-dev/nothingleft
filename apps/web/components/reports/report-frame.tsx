@@ -299,18 +299,18 @@ function ExportButton({
   const button = (
     <PendingButton
       variant="outline"
-      size="xs"
+      size="sm"
       onClick={onClick}
       disabled={disabled}
       pending={pending}
       pendingLabel={
         <>
-          <Download className="size-3.5 animate-pulse" />
-          <span className="max-sm:sr-only">Preparing the file…</span>
+          <Download className="animate-pulse" />
+          <span className="max-sm:sr-only">Exporting…</span>
         </>
       }
     >
-      <Download className="size-3.5" />
+      <Download />
       <span className="max-sm:sr-only">Export CSV</span>
     </PendingButton>
   );
