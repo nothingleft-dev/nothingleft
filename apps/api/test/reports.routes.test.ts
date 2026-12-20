@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { IssueFlowReportSchema, type PatScope } from '@nothingleft/types';
+import { IssueFlowEventSchema, IssueFlowReportSchema, type PatScope } from '@nothingleft/types';
+import { z } from 'zod';
 import { issueWorld, type IssueWorld } from './issue-world.ts';
 import type { Person } from './people.ts';
 
@@ -720,5 +721,102 @@ describe('issue flow', () => {
     expect((await w.call(w.admin, 'PATCH', `/v1/issues/${key}`, { status: 'Closed' })).statusCode).toBe(200);
     const after = await flow(w.admin, { projects: PP, period: 'today' });
     expect(after.totals.counts[1]).toBe(before.totals.counts[1] + 1);
+  });
+
+  describe('drill-down and CSV', () => {
+    const WINDOW = { projects: PP, from: '2026-12-07', to: '2026-12-18' };
+    const events = (who: Person, params: Record<string, string>) =>
+      w.call(who, 'GET', `/v1/reports/issue-flow/events?${new URLSearchParams({ ...WINDOW, ...params })}`);
+
+    test('lists the events behind a cell, newest first, in the envelope', async () => {
+      const res = await events(w.admin, { measure: 'Closed', credited: w.admin.username });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(() => z.array(IssueFlowEventSchema).parse(body.data)).not.toThrow();
+      expect(body.data).toHaveLength(1);
+      expect(body.data[0]).toMatchObject({
+        issue: { key: `${PP}-1`, title: 'Login loops' },
+        measure: 'Closed',
+        from: 'Open',
+        to: 'Fixed',
+      });
+      expect(body.meta.pagination).toMatchObject({ total: 1, limit: 50, offset: 0, has_more: false });
+      const opened = (await events(w.admin, { measure: 'Opened' })).json().data;
+      expect(opened.map((e: { issue: { key: string } }) => e.issue.key)).toEqual([`${PP}-2`, `${PP}-1`]);
+    });
+
+    test('system and none are credited rows, and a bucket narrows', async () => {
+      const system = await events(w.admin, { measure: 'Opened', credited: 'system' });
+      expect(system.statusCode).toBe(200);
+      expect(system.json().data).toEqual([]);
+      const none = await events(w.admin, { measure: 'Closed', credited: 'none' });
+      expect(none.statusCode).toBe(200);
+      expect(none.json().data).toEqual([]);
+      const day = await events(w.admin, { measure: 'Closed', bucket: '2026-12-18' });
+      expect(day.json().data).toHaveLength(1);
+      const other = await events(w.admin, { measure: 'Closed', bucket: '2026-12-17' });
+      expect(other.json().data).toEqual([]);
+    });
+
+    test('an unknown measure or person is a 400 with the valid values', async () => {
+      const measure = await events(w.admin, { measure: 'Shipped' });
+      expect(measure.statusCode).toBe(400);
+      expect(measure.json().error.code).toBe('report.issue_flow.unknown_measure');
+      expect(measure.json().error.valid_values).toEqual(['Opened', 'Closed', 'Rejected', 'Reopened']);
+      const person = await events(w.admin, { measure: 'Closed', credited: 'ghost' });
+      expect(person.statusCode).toBe(400);
+      expect(person.json().error.code).toBe('report.unknown_user');
+    });
+
+    test('a people filter keeps the drill-down to those people', async () => {
+      const mine = await events(w.admin, { measure: 'Opened', users: w.contributor.username });
+      expect(mine.json().data).toHaveLength(2);
+      const theirs = await events(w.admin, { measure: 'Opened', users: w.admin.username });
+      expect(theirs.json().data).toEqual([]);
+      expect(theirs.json().meta.pagination.total).toBe(0);
+    });
+
+    test('a caller cannot see events in a project they cannot read', async () => {
+      expect((await events(restricted, { measure: 'Opened' })).statusCode).toBe(404);
+      const unscoped = await events(restricted, { measure: 'Opened', projects: KEY });
+      expect(unscoped.statusCode).toBe(200);
+      expect(unscoped.json().data.every((e: { issue: { key: string } }) => !e.issue.key.startsWith(`${PP}-`))).toBe(
+        true,
+      );
+      expect((await events(w.outsider, { measure: 'Opened' })).statusCode).toBe(404);
+    });
+
+    test('the CSV has a column per measure, rate columns, and a Total row', async () => {
+      const rows = await csv(w.admin, 'issue-flow', WINDOW);
+      expect(rows[0]).toEqual(['user', 'username', 'opened', 'closed', 'rejected', 'reopened']);
+      expect(rows.slice(1).map(r => r.slice(1))).toEqual([
+        [w.admin.username, '0', '1', '0', '0'],
+        [w.contributor.username, '2', '0', '1', '0'],
+        ['', '2', '1', '1', '0'],
+      ]);
+      expect(rows.at(-1)![0]).toBe('Total');
+    });
+
+    test('a rated measure adds its _of and _rate, and a formula-leading name is not left leading', async () => {
+      const created = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Rate Room', key: 'RR' });
+      if (created.statusCode !== 201) throw new Error(created.body);
+      const setup = await w.call(w.admin, 'PUT', '/v1/projects/RR/issue-flow', {
+        measures: [
+          { name: 'Opened', color: 'blue', event: 'created', credit: { kind: 'created_by' } },
+          {
+            name: '=Rejected',
+            color: 'red',
+            event: 'status',
+            into: ["Won't fix"],
+            credit: { kind: 'actor' },
+            show_rate: true,
+          },
+        ],
+      });
+      if (setup.statusCode !== 200) throw new Error(setup.body);
+      const rows = await csv(w.admin, 'issue-flow', { projects: 'RR', period: 'today' });
+      expect(rows[0]).toEqual(['user', 'username', 'opened', 'rejected', 'rejected_of', 'rejected_rate']);
+      expect(rows.flat().every(cell => !/^[=+\-@]/.test(cell))).toBe(true);
+    });
   });
 });

@@ -1903,9 +1903,29 @@ export function csvLines(report: ReportOutputs[ReportName]): string[] {
         csvLine([total, null, ...report.day_totals.map(d), d(report.total), report.total]),
       ];
     }
-    case 'issue-flow':
-      return [];
+    case 'issue-flow': {
+      const rated = report.measures.flatMap((m, i) => (m.show_rate ? [i] : []));
+      const ids = report.measures.map(m => snakeCase(m.name));
+      const line = (
+        label: string,
+        username: string | null,
+        counts: number[],
+        rates: IssueFlowReport['totals']['rates'],
+      ) =>
+        csvLine([label, username, ...counts, ...rated.flatMap(i => [rates[i]?.of ?? null, rates[i]?.share ?? null])]);
+      return [
+        csvLine(['user', 'username', ...ids, ...rated.flatMap(i => [`${ids[i]}_of`, `${ids[i]}_rate`])]),
+        ...report.rows.map(r => line(r.label, r.member?.username ?? null, r.counts, r.rates)),
+        line(total, null, report.totals.counts, report.totals.rates),
+      ];
+    }
   }
 }
+
+const snakeCase = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '_')
+    .replace(/^_+|_+$/g, '');
 
 export type ReportsService = ReturnType<typeof reportsService>;
