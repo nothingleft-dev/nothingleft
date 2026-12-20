@@ -104,7 +104,8 @@ paths:
       description: |
         Creates the account and its `user_preferences` row in one transaction, resolves the
         avatar chain, sends the verification email and starts a session. `timezone` is the
-        browser's IANA zone; the API falls back to the edge headers when it is absent.
+        browser's IANA zone; the API falls back to the edge headers when it is absent. A legacy
+        zone name is stored under its current name: `Asia/Calcutta` as `Asia/Kolkata`.
       tags: [auth]
       security: []
       requestBody:
@@ -560,7 +561,9 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     patch:
       summary: Update name and timezone
-      description: An absent key leaves the value alone. A rename re-seeds a generated initials avatar.
+      description: |
+        An absent key leaves the value alone. A rename re-seeds a generated initials avatar. A legacy
+        IANA zone name is stored under its current name: `Asia/Calcutta` as `Asia/Kolkata`.
       tags: [me]
       requestBody:
         required: true

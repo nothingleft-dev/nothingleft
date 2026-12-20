@@ -24,6 +24,7 @@ import {
   type UsersRepository,
 } from '@nothingleft/db';
 import type { Analytics } from '@nothingleft/analytics';
+import { canonicalTimeZone } from '@nothingleft/format';
 import { AppError } from '@lib/errors';
 import { avatarKeyOwner, avatarObjectKey, type AvatarMarks } from '@lib/avatar';
 import type { Storage, StoredObject } from '@lib/storage';
@@ -121,7 +122,7 @@ export function meService({
       const user = await load(principal);
       const changes: Partial<UserRow> = {};
       if (patch.name !== undefined) changes.name = patch.name;
-      if (patch.timezone !== undefined) changes.timezone = patch.timezone;
+      if (patch.timezone !== undefined) changes.timezone = canonicalTimeZone(patch.timezone);
 
       const updated = Object.keys(changes).length > 0 ? await users.update(ctx, user.id, changes) : user;
       if (!updated) throw AppError.notFound();

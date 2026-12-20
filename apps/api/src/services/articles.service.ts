@@ -38,7 +38,7 @@ import {
   type UsersRepository,
 } from '@nothingleft/db';
 import type { Analytics } from '@nothingleft/analytics';
-import { articleSlug, slugify, uniqueArticleSlug } from '@nothingleft/format';
+import { articleSlug, canonicalTimeZone, slugify, uniqueArticleSlug } from '@nothingleft/format';
 import { t } from '@nothingleft/i18n';
 import { checkMarkdownSize, extractReferences, markdownExcerpt, toggleTaskItem } from '@nothingleft/markdown';
 import {
@@ -414,7 +414,7 @@ export function articlesService(deps: ArticlesDeps) {
     }
     if (options.search !== false) access.require(principal, 'search.run', org.scope);
     const user = await users.findById(systemContext('the searcher’s own timezone'), principal.userId);
-    const timezone = user?.timezone ?? 'UTC';
+    const timezone = canonicalTimeZone(user?.timezone ?? 'UTC');
     const at = now();
     const week = org.organization.week_starts_on;
     return {
