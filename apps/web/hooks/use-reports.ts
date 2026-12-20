@@ -6,6 +6,8 @@ import { saveDownload } from '@lib/files';
 import {
   downloadReportCsv,
   getReport,
+  ISSUE_FLOW_EVENTS_PAGE,
+  listIssueFlowEvents,
   listTimesheetWorkItems,
   TIMESHEET_PAGE,
   type ReportQuery,
@@ -32,6 +34,18 @@ export function useTimesheetWorkItems(query: ReportQuery | null) {
       return loaded < (last.meta.pagination?.total ?? 0) ? loaded : undefined;
     },
     enabled: query !== null,
+  });
+}
+
+export function useIssueFlowEvents(query: ReportQuery) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.issueFlowEvents(query),
+    queryFn: ({ pageParam }) => listIssueFlowEvents(query, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.length * ISSUE_FLOW_EVENTS_PAGE;
+      return loaded < (last.meta.pagination?.total ?? 0) ? loaded : undefined;
+    },
   });
 }
 

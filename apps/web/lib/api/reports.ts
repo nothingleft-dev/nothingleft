@@ -3,6 +3,7 @@ import type {
   BurndownReport,
   DistributionReport,
   GanttReport,
+  IssueFlowEvent,
   IssueFlowReport,
   MatrixReport,
   ReportName,
@@ -37,6 +38,13 @@ export const getReport = <N extends ReportName>(name: N, query: ReportQuery) =>
 export const listTimesheetWorkItems = (query: ReportQuery, offset: number) =>
   api.get<TimesheetWorkItem[]>('/v1/reports/timesheet/work-items', {
     query: { ...query, limit: TIMESHEET_PAGE, offset },
+  });
+
+export const ISSUE_FLOW_EVENTS_PAGE = 50;
+
+export const listIssueFlowEvents = (query: ReportQuery, offset: number) =>
+  api.get<IssueFlowEvent[]>('/v1/reports/issue-flow/events', {
+    query: { ...query, limit: ISSUE_FLOW_EVENTS_PAGE, offset },
   });
 
 export const downloadReportCsv = (name: ReportName, query: ReportQuery) =>

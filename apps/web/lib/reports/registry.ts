@@ -48,6 +48,13 @@ export const REPORTS: readonly ReportDef[] = [
     oneProject: false,
   },
   {
+    name: 'issue-flow',
+    title: 'Issue flow',
+    description: 'Per person and period: issues opened, closed, rejected and reopened, as each project defines them.',
+    section: 'Issues',
+    oneProject: false,
+  },
+  {
     name: 'burndown',
     title: 'Burndown',
     description: 'Remaining work across a sprint against the ideal line, with scope added shown apart.',
