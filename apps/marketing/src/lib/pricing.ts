@@ -35,7 +35,7 @@ export const INCLUDED = [
   'Issues with subtasks, links, custom fields and attachments',
   'Sprints, backlog and boards',
   'Time tracking against the issue',
-  'Nine reports, each exportable as CSV',
+  'Ten reports, each exportable as CSV',
   'Search, saved views and bulk updates',
   'A private knowledge base per project',
   'GitHub and GitLab links on issues, with status automations',

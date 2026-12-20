@@ -24,6 +24,7 @@ import {
   type UserRow,
 } from '@nothingleft/db';
 import type { Analytics } from '@nothingleft/analytics';
+import { canonicalTimeZone } from '@nothingleft/format';
 import { t } from '@nothingleft/i18n';
 import { AppError } from '@lib/errors';
 import { issueOneTimeToken, issueSessionToken, sha256 } from '@lib/crypto';
@@ -198,7 +199,7 @@ export function accountsService(deps: AccountsDeps) {
           name: input.name,
           password_hash,
           avatar_url,
-          timezone,
+          timezone: canonicalTimeZone(timezone),
           country_code: facts.country_code,
           ...(invited ? { email_verified_at: new Date() } : {}),
         });
@@ -233,6 +234,7 @@ export function accountsService(deps: AccountsDeps) {
         throw new AppError('auth.invalid_credentials', 401);
       }
       if (user.deactivated_at || user.deleted_at) throw new AppError('auth.account_deactivated', 403);
+      const timezone = input.timezone ? canonicalTimeZone(input.timezone) : null;
 
       await redis.del(key);
       if (twoFactor.isEnabled(user)) {
@@ -240,12 +242,12 @@ export function accountsService(deps: AccountsDeps) {
         await twoFactor.refuseWhenLocked(user.id);
         // No session yet: the password step hands over an opaque challenge, never a token with claims.
         const challenge = randomToken();
-        const pending: PendingSignIn = { user_id: user.id, timezone: input.timezone ?? null };
+        const pending: PendingSignIn = { user_id: user.id, timezone };
         await redis.set(challengeKey(challenge), JSON.stringify(pending), 'EX', TWO_FACTOR_CHALLENGE_TTL_SECONDS);
         return { challenge, expires_at: new Date(Date.now() + TWO_FACTOR_CHALLENGE_TTL_SECONDS * 1000) };
       }
-      if (input.timezone && input.timezone !== user.timezone) {
-        await users.update(ctx, user.id, { timezone: input.timezone });
+      if (timezone && timezone !== user.timezone) {
+        await users.update(ctx, user.id, { timezone });
       }
       analytics.capture('signed_in', { method: 'password', second_factor: 'none' }, { userId: user.id });
       return startSession(user, facts);
@@ -291,6 +293,7 @@ export function accountsService(deps: AccountsDeps) {
       timezone: ProviderTimezone,
     ): Promise<SignedInSession & { created: boolean; linked_unverified_account: boolean }> {
       if (!profile.email_verified || !profile.email) throw new AppError('auth.oauth_email_unverified', 403);
+      const device = timezone.device ? canonicalTimeZone(timezone.device) : undefined;
       const column = providerColumn[profile.provider];
 
       let existing = await users.findByProviderId(ctx, profile.provider, profile.provider_id);
@@ -306,7 +309,7 @@ export function accountsService(deps: AccountsDeps) {
         if (!existing[column]) patch[column] = profile.provider_id;
         const avatar_url = await resolveAvatarUrl({ email: existing.email, providerUrl: profile.avatar_url });
         if (avatar_url !== existing.avatar_url) patch.avatar_url = avatar_url;
-        if (timezone.device && timezone.device !== existing.timezone) patch.timezone = timezone.device;
+        if (device && device !== existing.timezone) patch.timezone = device;
 
         const linked_unverified_account = !existing.email_verified_at;
         let user = existing;
@@ -358,7 +361,7 @@ export function accountsService(deps: AccountsDeps) {
           name,
           avatar_url,
           [column]: profile.provider_id,
-          timezone: timezone.device ?? timezone.fallback,
+          timezone: device ?? canonicalTimeZone(timezone.fallback),
           country_code: facts.country_code,
         });
         await repos.preferences.create(ctx, created.id);

@@ -21,6 +21,7 @@ export * from './tags.ts';
 export * from './comments.ts';
 export * from './custom-fields.ts';
 export * from './work-items.ts';
+export * from './issue-flow.ts';
 export * from './issues.ts';
 export * from './agile.ts';
 export * from './attachments.ts';

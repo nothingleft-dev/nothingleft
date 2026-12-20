@@ -8,6 +8,10 @@ import {
   DistributionReportSchema,
   GanttQuerySchema,
   GanttReportSchema,
+  IssueFlowEventSchema,
+  IssueFlowEventsQuerySchema,
+  IssueFlowQuerySchema,
+  IssueFlowReportSchema,
   IssuesPerAssigneeQuerySchema,
   IssuesPerFieldQuerySchema,
   IssuesPerProjectQuerySchema,
@@ -40,6 +44,7 @@ const REPORTS = [
   ['time', TimeReportQuerySchema, TimeReportSchema],
   ['gantt', GanttQuerySchema, GanttReportSchema],
   ['timesheet', TimesheetQuerySchema, TimesheetReportSchema],
+  ['issue-flow', IssueFlowQuerySchema, IssueFlowReportSchema],
 ] as const satisfies readonly (readonly [ReportName, z.ZodType, z.ZodType])[];
 
 const WorkItemsQuery = TimesheetWorkItemsQuerySchema.extend({
@@ -47,6 +52,8 @@ const WorkItemsQuery = TimesheetWorkItemsQuerySchema.extend({
   offset: z.coerce.number().int().min(0).default(0),
 });
 const WorkItemsResponse = successEnvelope(z.array(TimesheetWorkItemSchema));
+
+const FlowEventsResponse = successEnvelope(z.array(IssueFlowEventSchema));
 
 const reportsRoutes: FastifyPluginAsyncZod<Deps> = async (app, { reports }) => {
   app.addHook('preHandler', requireAuth);
@@ -81,6 +88,15 @@ const reportsRoutes: FastifyPluginAsyncZod<Deps> = async (app, { reports }) => {
         request.query,
         orgHints(request),
       );
+      return reply.ok(data, { pagination });
+    },
+  );
+
+  app.get(
+    '/v1/reports/issue-flow/events',
+    { schema: { querystring: IssueFlowEventsQuerySchema, response: { 200: FlowEventsResponse } } },
+    async (request, reply) => {
+      const { data, pagination } = await reports.issueFlowEvents(request.principal!, request.query, orgHints(request));
       return reply.ok(data, { pagination });
     },
   );

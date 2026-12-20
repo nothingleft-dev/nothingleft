@@ -78,6 +78,10 @@ function useSchemaMutation<T extends SchemaTable, TInput>(
       void client.invalidateQueries({ queryKey: key });
       // Renames, merges and recolours change what every issue in the project shows.
       void client.invalidateQueries({ queryKey: ['issues'] });
+      if (table === 'statuses') {
+        void client.invalidateQueries({ queryKey: queryKeys.issueFlowSetup(projectKey) });
+        void client.invalidateQueries({ queryKey: ['reports'] });
+      }
     },
   });
 }

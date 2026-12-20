@@ -159,7 +159,7 @@ export const ASANA_COMPARISON: Comparison = {
       capability: 'Reports',
       ours: {
         support: 'yes',
-        note: 'Nine reports, including a burndown recorded nightly, a Gantt chart, a time report and timesheets. Each exports as CSV.',
+        note: 'Ten reports, including a burndown recorded nightly, a Gantt chart, a time report and timesheets. Each exports as CSV.',
         source: { label: 'Reports manual', href: PATHS.reportsManual },
       },
       theirs: {

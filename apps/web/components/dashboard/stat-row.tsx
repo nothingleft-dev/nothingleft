@@ -9,6 +9,8 @@ import { cn } from '@lib/utils';
 
 export interface Stat {
   label: string;
+  /** A series swatch before the label, where the figure is one of a chart's series. */
+  mark?: ReactNode;
   value: ReactNode;
   /** `of 40h`, `across 3 projects` — small, beside the figure. */
   unit?: string;
@@ -96,6 +98,7 @@ export function StatRow({
           );
           const label = (
             <span className="flex items-center gap-1 text-xs text-text-secondary transition-colors group-hover/stat:text-text group-focus-visible/stat:text-text">
+              {stat.mark ? <span className="mr-0.5 inline-flex">{stat.mark}</span> : null}
               {stat.label}
               {/* Present before the cell links too, so the label wraps the same once it does. */}
               {stat.href ? (

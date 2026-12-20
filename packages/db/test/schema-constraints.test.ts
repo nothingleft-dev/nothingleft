@@ -593,3 +593,74 @@ describe('numbers and dates stay in range', () => {
     });
   });
 });
+
+describe('issue flow measures', () => {
+  test('names, credit, rate, position and project-bound links are enforced', async () => {
+    await inRolledBackTx(async tx => {
+      const { ctxA, orgA, orgB, projectA, projectB, alice } = await seedIssueWorld(tx);
+      const field = await customFieldsRepository(tx).insert(ctxA, projectA, {
+        name: 'Reviewer',
+        slug: 'reviewer',
+        type: 'user',
+        config: {},
+        position: 0,
+        created_by: alice,
+      });
+      const measure = (
+        name: string,
+        event: string,
+        credit: string,
+        fieldId: number | null,
+        rate: boolean,
+        position = 0,
+      ) =>
+        sql`insert into issue_flow_measures (org_id, project_id, position, name, color, event, credit, credit_field_id, show_rate, created_by, updated_by)
+            values (${orgA}, ${projectA}, ${position}, ${name}, 'gray-2', ${event}, ${credit}, ${fieldId}, ${rate}, ${alice}, ${alice})`;
+      await tx.execute(measure('Filed', 'created', 'created_by', null, false));
+      const kept = (await tx.execute(sql`${measure('Closed', 'status', 'field', field.id, false, 1)} returning id`))
+        .rows[0] as { id: number };
+      await expectRefusals(tx, [
+        ['issue_flow_measures_project_lower_name_unique', UNIQUE, measure('FILED', 'created', 'actor', null, false, 2)],
+        ['issue_flow_measures_credit_field_check', CHECK, measure('A', 'status', 'field', null, false, 2)],
+        ['issue_flow_measures_credit_field_check', CHECK, measure('B', 'status', 'actor', field.id, false, 2)],
+        ['issue_flow_measures_rate_check', CHECK, measure('C', 'created', 'actor', null, true, 2)],
+        ['issue_flow_measures_position_check', CHECK, measure('D', 'status', 'actor', null, false, 8)],
+      ]);
+      const status = (
+        await tx.execute(
+          sql`insert into workflow_statuses (org_id, project_id, name, short_label, category, color, position, is_default, is_archived)
+              values (${orgA}, ${projectA}, 'Flow only', 'F', 'started', 'gray-2', 90, false, false) returning id`,
+        )
+      ).rows[0] as { id: number };
+      const link = (statusId: number | string, projectId: number | string) =>
+        sql`insert into issue_flow_measure_statuses (measure_id, status_id, side, project_id, org_id)
+            values (${kept.id}, ${statusId}, 'into', ${projectId}, ${orgA})`;
+      await tx.execute(link(status.id, projectA));
+      const foreignStatus = (
+        await tx.execute(sql`select id from workflow_statuses where project_id = ${projectB} limit 1`)
+      ).rows[0] as { id: number };
+      expect(foreignStatus).toBeDefined();
+      // PostgreSQL 18 reports an ON DELETE RESTRICT violation as restrict_violation; 16 as a plain FK one.
+      const version = (await tx.execute(sql`show server_version_num`)).rows[0] as { server_version_num: string };
+      const restrict = Number(version.server_version_num) >= 180000 ? '23001' : FK;
+      await expectRefusals(tx, [
+        [
+          'issue_flow_measure_statuses_status_fk',
+          FK,
+          sql`insert into issue_flow_measure_statuses (measure_id, status_id, side, project_id, org_id)
+              values (${kept.id}, ${foreignStatus.id}, 'from', ${projectA}, ${orgA})`,
+        ],
+        [
+          'issue_flow_measure_statuses_measure_org_fk',
+          FK,
+          sql`insert into issue_flow_measure_statuses (measure_id, status_id, side, project_id, org_id)
+              values (${kept.id}, ${status.id}, 'from', ${projectA}, ${orgB})`,
+        ],
+        ['issue_flow_measures_credit_field_fk', restrict, sql`delete from custom_fields where id = ${field.id}`],
+      ]);
+      await tx.execute(sql`delete from workflow_statuses where id = ${status.id}`);
+      const left = await tx.execute(sql`select 1 from issue_flow_measure_statuses where measure_id = ${kept.id}`);
+      expect(left.rows).toHaveLength(0);
+    });
+  });
+});

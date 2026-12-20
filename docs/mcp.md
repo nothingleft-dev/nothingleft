@@ -133,8 +133,8 @@ request_id `01937f2a-…`
 ### Conventions every tool follows
 
 - **Definitions cost context, so they are kept small (8c, 8 Nov 2026).** About 25k tokens
-  for all 120 tools (from ~45k), enforced by a test in `apps/api/test/mcp.routes.test.ts`:
-  105,000 characters in total and 3,200 per tool. With every description removed the tools
+  for all 123 tools (from ~45k), enforced by a test in `apps/api/test/mcp.routes.test.ts`:
+  108,000 characters in total and 3,200 per tool. With every description removed the tools
   would still cost ~15k tokens, so a smaller total means fewer tools, not fewer words.
   - Help shared by every tool (`org`, people, dates, durations, `limit`/`offset`,
     `client_ref`) is in the server **instructions** (`mcp.conventions`), sent once per
@@ -375,7 +375,7 @@ Decided with the owner on 26 Sep 2026. Seven knowledge base tools and the groupe
 
 Decided with the owner on 27 Sep 2026 (API half). One tool, `run_report`; 82 tools in all.
 
-- **`run_report` takes flat arguments**: `report` (the nine names) plus the report's own
+- **`run_report` takes flat arguments**: `report` (the report names) plus the report's own
   parameters by name — `query`, `view`, `projects`, `project`, `field`, `row_field`,
   `column_field`, `by_category`, `include_unassigned`, `unresolved_only`, `group_by`,
   `sprint`, `measure`, `period` / `from` / `to`, `users`, `user`. Flat rather than a nested
@@ -513,6 +513,23 @@ milestone (polish): three identity tools; 118 in all.
   *Nothing Left Bot · Close on merge · status: In Review → Fixed, because acme/web#42 was merged
   by @alex*. The `why-did-it-change` prompt reads the history, the run log and the development
   panel and explains an issue's recent changes as a timeline, changing nothing.
+
+## Built for Issue flow (20 Dec 2026)
+
+Agreed with the owner on 19 Dec 2026 ([reports.md § Issue flow](./reports.md#as-built-issue-flow-20-dec-2026)).
+Three tools and a tenth `run_report` name.
+
+- **`run_report` with `report: issue-flow`** takes `query`, `view`, `projects`, `period`, `from`,
+  `to`, `sprint`, `interval` and `users`. It answers with the scope line, one line per measure
+  stating its rule, its credit and whether it counts moves, the table with rates as
+  *5 of 18 · 28%*, the System and No-value rows, and the unrecognised status names.
+- **`list_issue_flow_events`** is the drill-down: the events behind one count, by `measure`
+  name, `credited` (a username, `system` or `none`) and the same scope and period, 50 a page. An
+  agent asked *which bugs did Casey get rejected?* needs the issues, not the figure.
+- **`get_issue_flow_setup`** and **`set_issue_flow_setup`** read and replace a project's
+  measures: statuses by name, credit as `actor`, `created_by`, `assignee` or a person field's
+  slug; `reset: true` goes back to the defaults. Writing needs `admin:project`.
+- The CSV route is `x-mcp-exempt: download`, as the other nine are.
 
 ## Authentication
 
@@ -764,7 +781,11 @@ Built in Phase 5 (27 Sep 2026) — [§ Built in 5](#built-in-5).
 `run_report` (`report` plus its parameters by name) → a markdown table plus the underlying
 series, for every report in [reports.md](./reports.md). The agent gets exactly the numbers the
 chart is drawn from; `report: time` is the time summary grouped by user, work type, issue,
-project or attribute.
+project or attribute. Issue flow: `run_report` with `report: issue-flow` states each measure's rule
+above the table; `list_issue_flow_events` lists the issues behind a count (`issues:read`);
+`get_issue_flow_setup` reads a project's measures and `set_issue_flow_setup` replaces them or, with
+`reset: true`, restores the defaults (`admin:project`; a write, not a destructive tool, because no
+issue data is lost) ([§ Built for Issue flow](#built-for-issue-flow-20-dec-2026)).
 
 ### Tags, managed
 

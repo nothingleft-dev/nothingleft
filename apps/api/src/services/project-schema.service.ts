@@ -340,6 +340,7 @@ export function projectSchemaService({ schema, access, inTransaction }: ProjectS
           if (feedsIssues(table)) await recordMoves(repos, project, principal.userId, table, doomed, target, moved);
         }
 
+        if (table === 'statuses') await repos.issueFlow.emptyMeasuresLosingLastFrom(project.ctx, doomed.id);
         await repos.schema.remove(project.ctx, table, doomed.id);
         await repos.schema.reorder(
           project.ctx,

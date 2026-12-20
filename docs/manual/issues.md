@@ -359,6 +359,11 @@ starts with:
 
 Every change to these lists is recorded in the organisation's audit log.
 
+Which status changes the Issue flow report counts - what is a close, a rejection, a failed test -
+is set on the project's **Issue flow** settings tab ([Reports](./reports.md#setting-up-issue-flow)).
+Deleting a status takes it out of those measures, and the moves made by the deletion are not
+counted.
+
 ## Working with lists of issues
 
 Every list of issues - a project's issues, **My issues**, **Starred**, or any

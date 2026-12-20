@@ -50,6 +50,7 @@ import {
   type TenantContext,
   type UsersRepository,
 } from '@nothingleft/db';
+import { canonicalTimeZone } from '@nothingleft/format';
 import { t, type MessageKey } from '@nothingleft/i18n';
 import { RECENT_SEARCH_COALESCE_MS, RECENT_SEARCHES_KEPT, SUGGEST_VALUES_MAX } from '@config/constants';
 import { AppError } from '@lib/errors';
@@ -212,7 +213,7 @@ export function searchService(deps: SearchDeps) {
     }
     access.require(principal, 'search.run', org.scope);
     const user = await users.findById(systemContext('the searcher’s own timezone'), principal.userId);
-    const timezone = user?.timezone ?? 'UTC';
+    const timezone = canonicalTimeZone(user?.timezone ?? 'UTC');
     const at = now();
     const week = org.organization.week_starts_on;
     const catalogue = await loadCatalogue(

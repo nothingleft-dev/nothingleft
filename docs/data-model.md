@@ -164,6 +164,7 @@ The full list of these integrity keys:
 | `custom_fields` | `(id, org_id)`, `(id, project_id)` | `(project_id, org_id)` → `projects` |
 | `custom_field_applies_to`, `custom_field_options`, `issue_field_values` | options `(id, field_id)` | `custom_field_applies_to` `(project_id, org_id)` → `projects`; the rest in [`custom_fields`](#custom_fields) |
 | `work_item_attributes` | `(id, org_id)`, `(id, project_id)` | `(project_id, org_id)` → `projects` |
+| `issue_flow_measures`, `issue_flow_measure_statuses` | measures `(id, org_id)`, `(id, project_id)` | `issue_flow_measures` `(project_id, org_id)` → `projects`, `(credit_field_id, project_id)` → `custom_fields` (`RESTRICT`); statuses `(measure_id, project_id)` and `(measure_id, org_id)` → measures, `(status_id, project_id)` → `workflow_statuses`, both cascade; see [`issue_flow_measures`](#issue_flow_measures) |
 | `work_item_attribute_values`, `work_item_values` | values `(id, attribute_id)` | see [`work_items`](#work_items) |
 | `articles` | `(id, org_id)`, `(id, project_id)` | `(project_id, org_id)` → `projects`; `(parent_id, project_id)` → `articles` |
 | `article_tags`, `article_stars`, `article_watchers`, `article_issue_refs` | — | `(article_id, org_id)` → `articles`; `article_tags` also `(tag_id, org_id)` → `tags` |
@@ -1121,6 +1122,47 @@ in the API, which is deliberately not done now.
   chosen.
 - **A field chosen as the project's Estimation or Spent time** (see [`projects`](#projects)) cannot
   be archived; deleting it returns the project to the built-in.
+
+### `issue_flow_measures`
+
+The setup behind the Issue flow report: one list of up to eight measures per project, each counting
+a creation or a move into a set of statuses and crediting one person.
+
+```
+issue_flow_measures(
+  id, org_id, project_id,
+  position smallint, name text, color text,
+  event: 'created' | 'status',
+  credit: 'actor' | 'created_by' | 'assignee' | 'field',
+  credit_field_id → custom_fields NULL,      -- (credit_field_id, project_id) → custom_fields (id, project_id), RESTRICT
+  show_rate bool default false,
+  created_by, updated_by, created_at, updated_at,
+  UNIQUE (project_id, lower(name)), UNIQUE (id, org_id), UNIQUE (id, project_id),
+  FOREIGN KEY (project_id, org_id) → projects (id, org_id) ON DELETE CASCADE,
+  CHECK (event IN ('created','status')), CHECK (credit IN ('actor','created_by','assignee','field')),
+  CHECK ((credit = 'field') = (credit_field_id IS NOT NULL)),
+  CHECK (event = 'status' OR NOT show_rate),
+  CHECK (position BETWEEN 0 AND 7)
+)
+issue_flow_measure_statuses(
+  measure_id, status_id, side: 'into' | 'from', project_id, org_id,
+  PRIMARY KEY (measure_id, side, status_id),
+  CHECK (side IN ('into','from')),
+  FOREIGN KEY (measure_id, project_id) → issue_flow_measures (id, project_id) ON DELETE CASCADE,
+  FOREIGN KEY (measure_id, org_id) → issue_flow_measures (id, org_id) ON DELETE CASCADE,
+  FOREIGN KEY (status_id, project_id) → workflow_statuses (id, project_id) ON DELETE CASCADE
+)
+```
+
+- A deleted status drops out of every measure (cascade). A status measure left with no `into`
+  counts nothing. A measure whose last `from` status is deleted loses its `into` rows too, in the
+  same transaction (the status delete calls the issue-flow repository first), so it counts nothing
+  rather than widening to a move from any status.
+- Deleting a custom field a measure credits is refused (`RESTRICT`); archiving is still allowed and
+  the field keeps crediting.
+- A project with no rows uses the default setup. Saving replaces the project's whole list in one
+  transaction.
+- No index beyond the unique ones (rule 5).
 
 ### `issue_stars`, `issue_votes`, `issue_watchers`
 

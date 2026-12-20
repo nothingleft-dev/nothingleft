@@ -104,7 +104,8 @@ paths:
       description: |
         Creates the account and its `user_preferences` row in one transaction, resolves the
         avatar chain, sends the verification email and starts a session. `timezone` is the
-        browser's IANA zone; the API falls back to the edge headers when it is absent.
+        browser's IANA zone; the API falls back to the edge headers when it is absent. A legacy
+        zone name is stored under its current name: `Asia/Calcutta` as `Asia/Kolkata`.
       tags: [auth]
       security: []
       requestBody:
@@ -560,7 +561,9 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     patch:
       summary: Update name and timezone
-      description: An absent key leaves the value alone. A rename re-seeds a generated initials avatar.
+      description: |
+        An absent key leaves the value alone. A rename re-seeds a generated initials avatar. A legacy
+        IANA zone name is stored under its current name: `Asia/Calcutta` as `Asia/Kolkata`.
       tags: [me]
       requestBody:
         required: true
@@ -3368,7 +3371,7 @@ paths:
           description: '`custom_field.not_found` or `project.not_found`.'
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
         '409':
-          description: '`project.archived`.'
+          description: '`custom_field.used_by_issue_flow` when an issue flow measure credits the field (archiving is still allowed), or `project.archived`.'
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
 
   /v1/projects/{key}/custom-fields/{slug}/options:
@@ -3619,6 +3622,82 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
         '409':
           description: '`work_item_attribute.value_in_use` or `project.archived`.'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+
+  /v1/projects/{key}/issue-flow:
+    parameters:
+      - $ref: '#/components/parameters/ProjectKey'
+      - $ref: '#/components/parameters/XOrganization'
+    get:
+      summary: Issue flow setup of a project
+      description: |
+        Every project member. The measures the Issue flow report counts this project's issues by,
+        1–8 in order. A project that saved none answers `is_default: true` and the four defaults,
+        resolved from its statuses' categories today: Opened (created, credited to the creator),
+        Closed (into any `done` status), Rejected (into any `cancelled` status) and Reopened (from
+        any `done` or `cancelled` into any `backlog`, `unstarted` or `started` status), each move
+        credited to whoever made it. `statuses` and `person_fields` are what a measure may name.
+        A status measure answering `into: []` counts nothing: its statuses were deleted, or the
+        last of its `from` statuses was.
+      tags: [project-schema]
+      responses:
+        '200':
+          description: The effective setup.
+          content: { application/json: { schema: { $ref: '#/components/schemas/IssueFlowSetupEnvelope' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+    put:
+      summary: Save the issue flow setup
+      description: |
+        *Manage statuses, priorities, types, work types* — Project Admin and up, `admin:project`; not
+        on an archived project. Replaces the whole list. Statuses are named, case-insensitively;
+        `credit.field` is the slug (or name) of a `user` or `multi_user` custom field. Saving the
+        defaults explicitly freezes their status lists as they are that day. A deleted status drops
+        out of every measure; a status measure left with no `into` counts nothing, and one whose
+        last `from` status is deleted loses its `into` too rather than counting moves from any
+        status. Writes
+        `schema_changed` with `table: issue_flow_measures`.
+      tags: [project-schema]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PutIssueFlowSetup' }
+            example:
+              measures:
+                - { name: Opened, color: blue, event: created, credit: { kind: created_by } }
+                - { name: Rejected, color: gray, event: status, into: [Duplicate, "Can't Reproduce"], credit: { kind: created_by }, show_rate: true }
+                - { name: Test failed, color: red, event: status, into: [Reopened], from: [Fixed, Closed], credit: { kind: actor } }
+      responses:
+        '200':
+          description: The saved setup.
+          content: { application/json: { schema: { $ref: '#/components/schemas/IssueFlowSetupEnvelope' } } }
+        '400':
+          description: |
+            `validation_failed` for the shape; `issue_flow.unknown_status`, `issue_flow.unknown_field`
+            or `issue_flow.field_not_person` with the candidates in `valid_values`;
+            `issue_flow.name_taken`, `issue_flow.two_created` or `issue_flow.rate_needs_created`.
+            `field` names the measure, as `measures.<index>.<part>`.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+        '409':
+          description: '`project.archived`.'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
+    delete:
+      summary: Reset the issue flow setup to the defaults
+      description: 'Same permission as saving. Deletes the saved measures; the project counts by the category defaults again. Writes `schema_changed` when there was a saved setup.'
+      tags: [project-schema]
+      responses:
+        '200':
+          description: 'The defaults, with `is_default: true`.'
+          content: { application/json: { schema: { $ref: '#/components/schemas/IssueFlowSetupEnvelope' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+        '409':
+          description: '`project.archived`.'
           content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } }
 
   /v1/sprints:
@@ -6878,6 +6957,132 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/ProjectNotFound' }
 
+  /v1/reports/issue-flow:
+    get:
+      summary: Issue flow
+      description: |
+        Per person and period, how many issues each of the projects' measures counted: opened,
+        closed, rejected, reopened, or whatever the projects defined
+        (`GET /v1/projects/{key}/issue-flow`). Measures of several projects merge by name. A
+        person is credited with the move they made, the issue they opened, or the people on the
+        issue now; a measure with several credited people counts an issue once in the totals
+        (`multi_valued`). A measure with `show_rate` also carries, per row, how many of the
+        issues opened in the period are in its statuses now. `unrecognised` counts status
+        moves in the period whose old or new status name is no current status of the issue's
+        project.
+
+        Scoped like every report (reports.md § Implementation). A period of more than 366 days
+        is `400 report.period_too_long`. A period without any counted event answers `200` with
+        `empty.reason` `no_flow`, unless `users` names people (each still gets a row) or a move
+        is unrecognised; then `empty` is null and the rows carry zeros. Cached per caller for five minutes, invalidated by any write
+        in the organisation.
+      tags: [reports]
+      parameters:
+        - $ref: '#/components/parameters/XOrganization'
+        - $ref: '#/components/parameters/ReportQuery'
+        - $ref: '#/components/parameters/ReportView'
+        - $ref: '#/components/parameters/ReportProjects'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportPeriod'
+        - { name: sprint, in: query, schema: { type: string, example: 'PP/Sprint 24' }, description: 'A sprint as `KEY/name` (or its name when one project is in scope), instead of a period: its start to its completion, or to today while it is active. With `period`, `from` or `to` it is `400 report.issue_flow.sprint_and_period`; a sprint not started is `400 report.issue_flow.sprint_not_started`.' }
+        - { name: interval, in: query, schema: { type: string, enum: [day, week, month] }, description: 'The bucket size of the series; absent picks one from the length of the period.' }
+        - { name: users, in: query, schema: { type: string, example: 'alex,casey,me' }, description: 'Comma-separated usernames or `me`: only these people are credited, and each gets a row even with nothing recorded; an unknown one is `400 report.unknown_user` with the members.' }
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/IssueFlowReport' }
+        '400': { $ref: '#/components/responses/ReportInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+
+  /v1/reports/issue-flow/export.csv:
+    get:
+      x-mcp-exempt: download
+      summary: Issue flow as CSV
+      description: |
+        The same report as the JSON, without an envelope (api-conventions.md § Rules). Columns:
+        `user, username, <each measure name in snake_case>` (a repeated name gets `_2`, `_3`; a
+        name with no letters or digits is `measure_<n>`), then `<measure>_count, <measure>_of,
+        <measure>_rate` for each measure with `show_rate`, and a `Total` row. The three rate cells
+        are empty where the report shows none: System, the no-value row, and anyone who opened
+        nothing in the period. System and the no-value row have an empty `username`. Formula-leading text cells are quoted. Errors use the error envelope.
+      tags: [reports]
+      parameters:
+        - $ref: '#/components/parameters/XOrganization'
+        - $ref: '#/components/parameters/ReportQuery'
+        - $ref: '#/components/parameters/ReportView'
+        - $ref: '#/components/parameters/ReportProjects'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportPeriod'
+        - { name: sprint, in: query, schema: { type: string, example: 'PP/Sprint 24' }, description: 'A sprint as `KEY/name` (or its name when one project is in scope), instead of a period: its start to its completion, or to today while it is active. With `period`, `from` or `to` it is `400 report.issue_flow.sprint_and_period`; a sprint not started is `400 report.issue_flow.sprint_not_started`.' }
+        - { name: interval, in: query, schema: { type: string, enum: [day, week, month] }, description: 'The bucket size of the series; absent picks one from the length of the period.' }
+        - { name: users, in: query, schema: { type: string, example: 'alex,casey,me' }, description: 'Comma-separated usernames or `me`: only these people are credited, and each gets a row even with nothing recorded; an unknown one is `400 report.unknown_user` with the members.' }
+      responses:
+        '200':
+          description: The CSV file.
+          headers:
+            Content-Disposition:
+              schema: { type: string, example: 'attachment; filename="acme-issue-flow-2026-12-07-2026-12-18.csv"' }
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/ReportInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+
+  /v1/reports/issue-flow/events:
+    get:
+      summary: The events behind an issue flow cell
+      description: |
+        The events one measure counted in the period, newest first: the drill-down of a cell
+        (`credited` and `bucket`), a row (`credited`), a column (`measure` alone) or a series
+        point (`bucket`). An event is one move or one creation, listed once; `credited` is null
+        when several people were credited with it, or for System and the no-value row. Same
+        scope, period and `users` parameters as the report; with `users` only those people's
+        events are listed. An unknown measure is `400 report.issue_flow.unknown_measure` with
+        the measure names as `valid_values`.
+      tags: [reports]
+      parameters:
+        - $ref: '#/components/parameters/XOrganization'
+        - $ref: '#/components/parameters/ReportQuery'
+        - $ref: '#/components/parameters/ReportView'
+        - $ref: '#/components/parameters/ReportProjects'
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - $ref: '#/components/parameters/ReportPeriod'
+        - { name: sprint, in: query, schema: { type: string, example: 'PP/Sprint 24' }, description: 'A sprint as `KEY/name` (or its name when one project is in scope), instead of a period: its start to its completion, or to today while it is active. With `period`, `from` or `to` it is `400 report.issue_flow.sprint_and_period`; a sprint not started is `400 report.issue_flow.sprint_not_started`.' }
+        - { name: interval, in: query, schema: { type: string, enum: [day, week, month] }, description: 'The bucket size of the series; absent picks one from the length of the period.' }
+        - { name: users, in: query, schema: { type: string, example: 'alex,casey,me' }, description: 'Comma-separated usernames or `me`: only these people are credited, and each gets a row even with nothing recorded; an unknown one is `400 report.unknown_user` with the members.' }
+        - { name: measure, in: query, required: true, schema: { type: string, example: Closed }, description: 'A measure name, case-insensitive.' }
+        - { name: credited, in: query, schema: { type: string, example: casey }, description: 'A username, `system` or `none` (the no-value row). A value starting with `@` is always a username, so `@system` is the member called system; an unknown username is `400 report.unknown_user`.' }
+        - { name: bucket, in: query, schema: { type: string, format: date }, description: 'The start date of one series bucket.' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/IssueFlowEvent' } }
+        '400': { $ref: '#/components/responses/ReportInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+
   /v1/notifications:
     get:
       summary: The inbox
@@ -8369,6 +8574,91 @@ components:
         short_label: { type: string, minLength: 1, maxLength: 1 }
         position: { type: integer }
         is_archived: { type: boolean }
+    IssueFlowCredit:
+      type: object
+      required: [kind, field]
+      properties:
+        kind: { type: string, enum: [actor, created_by, assignee, field], description: '`actor` is whoever made the move; on a created measure it is the creator.' }
+        field:
+          type: [object, 'null']
+          required: [slug, name]
+          properties:
+            slug: { type: string }
+            name: { type: string }
+    IssueFlowMeasure:
+      type: object
+      required: [name, color, event, into, from, credit, show_rate]
+      properties:
+        name: { type: string, example: Closed }
+        color: { $ref: '#/components/schemas/PaletteHue' }
+        event: { type: string, enum: [created, status] }
+        into: { type: array, items: { type: string }, description: "Status names, in the project's status order; empty on a created measure." }
+        from: { type: [array, 'null'], items: { type: string }, description: 'When set, a move counts only from one of these.' }
+        credit: { $ref: '#/components/schemas/IssueFlowCredit' }
+        show_rate: { type: boolean, description: 'Also show, of the issues opened in the period, how many are in `into` now.' }
+    IssueFlowSetup:
+      type: object
+      required: [project, is_default, can_edit, measures, statuses, person_fields]
+      properties:
+        project:
+          type: object
+          required: [key, name]
+          properties:
+            key: { type: string }
+            name: { type: string }
+        is_default: { type: boolean, description: The project saved no measures and counts by the category defaults. }
+        can_edit: { type: boolean }
+        measures: { type: array, items: { $ref: '#/components/schemas/IssueFlowMeasure' } }
+        statuses:
+          type: array
+          description: The project's statuses, in order; archived ones only while a measure names them.
+          items:
+            type: object
+            required: [name, category, color]
+            properties:
+              name: { type: string }
+              category: { $ref: '#/components/schemas/StatusCategory' }
+              color: { $ref: '#/components/schemas/LabelColor' }
+        person_fields:
+          type: array
+          description: The `user` and `multi_user` custom fields a measure may credit; archived ones only while credited.
+          items:
+            type: object
+            required: [slug, name, type]
+            properties:
+              slug: { type: string }
+              name: { type: string }
+              type: { type: string, enum: [user, multi_user] }
+    IssueFlowSetupEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - properties:
+            data: { $ref: '#/components/schemas/IssueFlowSetup' }
+    PutIssueFlowSetup:
+      type: object
+      required: [measures]
+      properties:
+        measures:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: object
+            required: [name, color, event, credit]
+            description: 'At most one `created` measure; names unique ignoring case. A `created` measure takes no `into`, `from` or `show_rate`; a `status` measure needs at least one `into`. `show_rate` needs a `created` measure in the list.'
+            properties:
+              name: { type: string, minLength: 1, maxLength: 40 }
+              color: { $ref: '#/components/schemas/PaletteHue' }
+              event: { type: string, enum: [created, status] }
+              into: { type: array, items: { type: string, maxLength: 100 } }
+              from: { type: array, items: { type: string, maxLength: 100 } }
+              credit:
+                type: object
+                required: [kind]
+                properties:
+                  kind: { type: string, enum: [actor, created_by, assignee, field] }
+                  field: { type: string, maxLength: 40, description: 'Required with `kind: field`, refused otherwise.' }
+              show_rate: { type: boolean, default: false }
     WorkItemAttribute:
       type: object
       required: [name, position, is_archived, values]
@@ -9999,7 +10289,7 @@ components:
       type: [object, 'null']
       required: [reason, message, filters]
       properties:
-        reason: { type: string, enum: [no_issues, no_time, no_snapshots, no_dates] }
+        reason: { type: string, enum: [no_issues, no_time, no_snapshots, no_dates, no_flow] }
         message: { type: string, example: 'No issues match priority: Critical, in ACME.', description: 'Shown verbatim; never names a request parameter.' }
         filters: { type: array, items: { $ref: '#/components/schemas/ReportFilter' } }
     ReportGroup:
@@ -10288,6 +10578,89 @@ components:
               attribute: { type: string }
               value: { type: object, properties: { name: { type: string }, short_label: { type: string } } }
         description_md: { type: string }
+    IssueFlowRule:
+      type: object
+      required: [projects, into, from, credit]
+      properties:
+        projects: { type: array, items: { type: string }, description: Keys of the projects that share this rule. }
+        into: { type: array, items: { type: string } }
+        from: { type: [array, 'null'], items: { type: string } }
+        credit: { $ref: '#/components/schemas/IssueFlowCredit' }
+    IssueFlowRate:
+      type: [object, 'null']
+      description: 'Null where the measure shows no rate.'
+      required: [of, count, share]
+      properties:
+        of: { type: integer, description: Issues opened in the period. }
+        count: { type: integer, description: Of those, how many are in the measure's statuses now. }
+        share: { type: number, description: A whole percent. }
+    IssueFlowReport:
+      type: object
+      required: [report, scope, empty, generated_at, interval, buckets, measures, rows, totals, unrecognised, truncated]
+      properties:
+        report: { type: string, enum: [issue-flow] }
+        scope: { $ref: '#/components/schemas/ReportScope' }
+        empty: { $ref: '#/components/schemas/ReportEmpty' }
+        generated_at: { type: string, format: date-time }
+        interval: { type: string, enum: [day, week, month] }
+        buckets:
+          type: array
+          items: { type: object, required: [from, to], properties: { from: { type: string, format: date }, to: { type: string, format: date } } }
+        measures:
+          type: array
+          items:
+            type: object
+            required: [name, color, event, counts, multi_valued, rules, show_rate, empty_rule, total, distinct_issues, series]
+            properties:
+              name: { type: string }
+              color: { $ref: '#/components/schemas/PaletteHue' }
+              event: { type: string, enum: [created, status] }
+              counts: { type: string, enum: [issues, moves] }
+              multi_valued: { type: boolean, description: 'Several people can be credited with one event, so the total is not the column sum.' }
+              rules: { type: array, items: { $ref: '#/components/schemas/IssueFlowRule' } }
+              show_rate: { type: boolean }
+              empty_rule: { type: boolean, description: 'A status measure with no statuses left; it counts nothing.' }
+              total: { type: integer }
+              distinct_issues: { type: integer }
+              series: { type: array, items: { type: integer }, description: Lines up with `buckets`. }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [kind, member, label, counts, rates]
+            properties:
+              kind: { type: string, enum: [person, system, none] }
+              member: { oneOf: [{ $ref: '#/components/schemas/MemberRef' }, { type: 'null' }] }
+              label: { type: string }
+              counts: { type: array, items: { type: integer }, description: Lines up with `measures`. }
+              rates: { type: array, items: { $ref: '#/components/schemas/IssueFlowRate' } }
+        totals:
+          type: object
+          required: [counts, rates]
+          properties:
+            counts: { type: array, items: { type: integer } }
+            rates: { type: array, items: { $ref: '#/components/schemas/IssueFlowRate' } }
+        unrecognised:
+          type: object
+          required: [count, statuses]
+          properties:
+            count: { type: integer, description: "Status moves in the period whose old or new status name is no current status of the issue's project; no measure counts them." }
+            statuses: { type: array, items: { type: string }, description: 'Up to ten names.' }
+        truncated: { type: boolean }
+    IssueFlowEvent:
+      type: object
+      required: [issue, measure, at, from, to, actor, credited]
+      properties:
+        issue:
+          type: object
+          required: [key, title, resolved]
+          properties: { key: { type: string, example: PP-12 }, title: { type: string }, resolved: { type: boolean, description: 'Its status is now Done or Cancelled.' } }
+        measure: { type: string }
+        at: { type: string, format: date-time }
+        from: { type: [string, 'null'], description: Null on a creation. }
+        to: { type: [string, 'null'], description: Null on a creation. }
+        actor: { oneOf: [{ $ref: '#/components/schemas/MemberRef' }, { type: 'null' }], description: Null for System. }
+        credited: { oneOf: [{ $ref: '#/components/schemas/MemberRef' }, { type: 'null' }], description: 'Null for System, the no-value row, or several people.' }
 
   headers:
     X-RateLimit-Limit: { schema: { type: integer } }

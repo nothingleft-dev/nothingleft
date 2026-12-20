@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import {
+  ArrowLeftRight,
   CalendarDays,
   ChartColumnBig,
   ChartGantt,
@@ -34,6 +35,7 @@ const ICONS: Record<ReportName, LucideIcon> = {
   gantt: ChartGantt,
   time: Timer,
   timesheet: CalendarDays,
+  'issue-flow': ArrowLeftRight,
 };
 
 function hrefFor(report: ReportDef, project: string | undefined): Route {

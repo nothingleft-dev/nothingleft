@@ -27,6 +27,7 @@ export * from './repositories/sprints.repository.ts';
 export * from './repositories/boards.repository.ts';
 export * from './repositories/custom-fields.repository.ts';
 export * from './repositories/work-item-attributes.repository.ts';
+export * from './repositories/issue-flow.repository.ts';
 export * from './repositories/articles.repository.ts';
 export * from './repositories/article-search.repository.ts';
 export * from './repositories/reports.repository.ts';

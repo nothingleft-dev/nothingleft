@@ -127,6 +127,7 @@ const SCHEMA_NOUNS: Record<string, string> = {
   priorities: 'priority',
   types: 'type',
   work_types: 'work type',
+  issue_flow_measures: 'issue flow setup',
 };
 
 const JOINED_VIA: Record<string, string> = {

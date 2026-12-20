@@ -502,6 +502,15 @@ export function customFieldsService(deps: CustomFieldsDeps) {
       return inTransaction(async repos => {
         const cat = await catalogueOf(repos.customFields, project);
         const field = find(cat, slug);
+        const measure = await repos.issueFlow.measureCreditingField(project.ctx, field.id);
+        if (measure) {
+          throw new AppError(
+            'custom_field.used_by_issue_flow',
+            409,
+            { name: field.name, measure: measure.name },
+            'slug',
+          );
+        }
         const dto = (await toDtos(repos.customFields, project, cat, [field]))[0]!;
         const role = timeRoleOf(cat, field);
         if (role) {

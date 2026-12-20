@@ -31,7 +31,7 @@ Compose](./self-hosting.md) is quicker.
 | Network               | VPC, two public and two private subnets, one NAT gateway | `nothingleft`              |
 | Entry point           | Application Load Balancer, ACM certificate | `nothingleft`                            |
 | Web app and API       | ECS on Fargate, images in ECR   | cluster `nothingleft`, services `web` and `api`     |
-| Database              | RDS for PostgreSQL 16           | `nothingleft`                                       |
+| Database              | RDS for PostgreSQL 18           | `nothingleft`                                       |
 | Cache                 | ElastiCache for Valkey          | `nothingleft`                                       |
 | Files                 | Two S3 buckets: private for attachments, public for avatars | `acme-nothingleft-private`, `acme-nothingleft-public` |
 | Mail                  | SES over SMTP                   | -                                                   |
@@ -215,21 +215,21 @@ own domain, put CloudFront in front of the public bucket and use its address in 
 
 ## 4. Database
 
-PostgreSQL 16 on RDS, reachable only from the API and from the setup environment.
+PostgreSQL 18 on RDS, reachable only from the API and from the setup environment.
 
 **In the console**
 
 | Create                        | Settings                                                                                                                                                                       |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | DB subnet group `nothingleft` | The two private subnets                                                                                                                                                        |
-| RDS database `nothingleft`    | PostgreSQL 16. Instance `db.t4g.small` or larger. 20 GiB gp3, encrypted. Master username `nladmin`, password managed in Secrets Manager. Subnet group `nothingleft`, not publicly accessible, security group `nothingleft-db`. Automated backups: 7 days |
+| RDS database `nothingleft`    | PostgreSQL 18. Instance `db.t4g.small` or larger. 20 GiB gp3, encrypted. Master username `nladmin`, password managed in Secrets Manager. Subnet group `nothingleft`, not publicly accessible, security group `nothingleft-db`. Automated backups: 7 days |
 
 **With the CLI**
 
 ```sh
 aws rds create-db-subnet-group --db-subnet-group-name nothingleft \
   --db-subnet-group-description "Nothing Left" --subnet-ids $PRIV1 $PRIV2
-PG_VERSION=$(aws rds describe-db-engine-versions --engine postgres --db-parameter-group-family postgres16 \
+PG_VERSION=$(aws rds describe-db-engine-versions --engine postgres --db-parameter-group-family postgres18 \
   --default-only --query 'DBEngineVersions[0].EngineVersion' --output text)
 aws rds create-db-instance --db-instance-identifier nothingleft \
   --engine postgres --engine-version $PG_VERSION --db-instance-class db.t4g.small \

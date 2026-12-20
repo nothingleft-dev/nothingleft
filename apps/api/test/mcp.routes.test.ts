@@ -290,7 +290,7 @@ describe('subscription streams', () => {
 
 describe('the size of the tool definitions', () => {
   // ~25k tokens for every tool; a narrower token sees fewer (owner, 8 Nov 2026). A larger budget is a decision, not a drift.
-  const TOTAL_MAX = 105_000;
+  const TOTAL_MAX = 108_000;
   const TOOL_MAX = 3_200;
   const sizes = async (token: string) =>
     (parse((await rpc(token, 'tools/list')).body).result.tools as { name: string }[]).map(

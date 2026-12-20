@@ -102,7 +102,7 @@ export const SCHEMA_PAGES: Record<string, PageSchema> = {
   '/features/project-reports': {
     title: 'Project Reports You Can Trace | Nothing Left',
     description:
-      'Explore nine issue, sprint and time reports with query filters, drill-downs, CSV export and matching results for AI agents.',
+      'Explore ten issue, sprint and time reports with query filters, drill-downs, CSV export and matching results for AI agents.',
     nodes: ['Organization', 'WebSite', 'WebPage', 'SoftwareApplication', 'FAQPage', 'BreadcrumbList'],
     breadcrumb: [HOME_CRUMB, { name: 'Reports', path: '/features/project-reports' }],
     faq: PROJECT_REPORTS_FAQ,
@@ -298,7 +298,7 @@ export const SCHEMA_PAGES: Record<string, PageSchema> = {
     title: 'Reports | Nothing Left Docs',
     headline: 'Reports',
     description:
-      'The nine reports, what each one counts, how to scope them by project, view or query, drill into issues and export CSV.',
+      'The ten reports, what each one counts, how to scope them by project, view or query, drill into issues and export CSV.',
     nodes: ['Organization', 'WebSite', 'WebPage', 'TechArticle', 'BreadcrumbList'],
     breadcrumb: [HOME_CRUMB, { name: 'Docs', path: '/docs' }, { name: 'Reports', path: '/docs/reports' }],
   },

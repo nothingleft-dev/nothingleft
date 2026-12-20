@@ -236,6 +236,11 @@ so the UI can tell which of these to show.
 - `last_login_ip` and `country_code` are recorded for the sessions list.
 - The user can change their timezone in their profile at any time; the stored
   value always wins over any inferred one.
+- Some browsers report legacy IANA names (`Asia/Calcutta`, `Europe/Kiev`), which
+  Postgres on current Debian and Ubuntu rejects. Every write stores the current
+  name (`Asia/Kolkata`), and every read that hands a timezone to SQL maps a row
+  stored before that the same way, so no data migration is needed. The table is
+  `canonicalTimeZone` in `packages/format`.
 
 ## Two-factor authentication
 

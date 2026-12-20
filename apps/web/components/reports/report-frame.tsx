@@ -52,6 +52,8 @@ interface ReportFrameProps<D extends FramedReport> {
   scope: { query: boolean; projects: boolean; project?: string };
   controls?: ReactNode;
   display?: ReactNode;
+  /** A report's own header buttons, before Export CSV; shown even before there is anything to report. */
+  actions?: ReactNode;
   skeleton: SkeletonShape;
   /** The stat row's labels, when the report leads with one, so the skeleton holds its place. */
   skeletonStats?: readonly SkeletonStat[];
@@ -82,6 +84,7 @@ export function ReportFrame<D extends FramedReport>({
   scope,
   controls,
   display,
+  actions,
   skeleton,
   skeletonStats,
   blocked,
@@ -165,13 +168,18 @@ export function ReportFrame<D extends FramedReport>({
           ) : null
         }
         actions={
-          bare ? null : (
-            <ExportButton
-              disabled={!canExport}
-              reason={result.isError ? undefined : 'Nothing to export'}
-              pending={exporter.isPending}
-              onClick={exportCsv}
-            />
+          bare ? (
+            actions
+          ) : (
+            <>
+              {actions}
+              <ExportButton
+                disabled={!canExport}
+                reason={result.isError ? undefined : 'Nothing to export'}
+                pending={exporter.isPending}
+                onClick={exportCsv}
+              />
+            </>
           )
         }
       />
@@ -220,7 +228,9 @@ export function ReportFrame<D extends FramedReport>({
                   variant="outline"
                   size="xs"
                   className={SUGGESTION}
-                  onClick={() => state.set({ period: p === DEFAULT_PERIOD ? null : p, from: null, to: null })}
+                  onClick={() =>
+                    state.set({ period: p === DEFAULT_PERIOD ? null : p, from: null, to: null, sprint: null })
+                  }
                 >
                   Use {p.toLowerCase()}
                 </Button>
@@ -289,18 +299,18 @@ function ExportButton({
   const button = (
     <PendingButton
       variant="outline"
-      size="xs"
+      size="sm"
       onClick={onClick}
       disabled={disabled}
       pending={pending}
       pendingLabel={
         <>
-          <Download className="size-3.5 animate-pulse" />
-          <span className="max-sm:sr-only">Preparing the file…</span>
+          <Download className="animate-pulse" />
+          <span className="max-sm:sr-only">Exporting…</span>
         </>
       }
     >
-      <Download className="size-3.5" />
+      <Download />
       <span className="max-sm:sr-only">Export CSV</span>
     </PendingButton>
   );

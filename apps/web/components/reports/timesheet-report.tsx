@@ -3,7 +3,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatDuration, type WorkCalendar } from '@nothingleft/format';
 import type { MemberRef, ReportScope, TimesheetReport as Timesheet } from '@nothingleft/types';
 import { RetryButton } from '@components/query-state';
@@ -17,13 +17,11 @@ import { PersonName } from '@components/former-member-chip';
 import { MemberAvatar } from '@components/issues/member-avatar';
 import { PeriodPicker, PERIOD_PRESETS } from '@components/reports/period-picker';
 import { ReportFrame } from '@components/reports/report-frame';
-import { ReportMultiPicker } from '@components/reports/report-picker';
+import { PeoplePicker } from '@components/reports/scope-pickers';
 import { plural } from '@components/reports/report-bits';
 import { useReportState, type ReportState } from '@components/reports/report-state';
 import { EDGE_END, EDGE_START, useScrollEdges } from '@components/reports/scroll-edges';
-import { useMembers } from '@hooks/use-members';
 import { useReport, useTimesheetWorkItems } from '@hooks/use-reports';
-import { useSession } from '@hooks/use-session';
 import { TIMESHEET_PAGE, type ReportQuery } from '@lib/api/reports';
 import {
   formatCalendarDate,
@@ -45,47 +43,14 @@ const calendarOf = (data: Timesheet): WorkCalendar => ({
 const PRESETS = PERIOD_PRESETS.filter(p => p !== 'This year');
 const WIDER = ['This month'];
 
-const PickerAvatar = ({ name, avatarUrl }: { name: string; avatarUrl: string | null }) => (
-  <MemberAvatar member={{ name, avatar_url: avatarUrl }} className="size-5 flex-none" />
-);
-
-function PeoplePicker({ state }: { state: ReportState }) {
-  const session = useSession();
-  const slug = session.status === 'signed-in' ? session.user.current_organization_slug : null;
-  const members = useMembers(slug, { limit: 200 });
+function TimesheetPeople({ state }: { state: ReportState }) {
   const raw = state.params.get('users');
-  const values = raw === EVERYONE ? [] : raw ? raw.split(',').filter(Boolean) : ['me'];
-  const me = session.status === 'signed-in' ? session.user : null;
-  const options = [
-    {
-      value: 'me',
-      label: 'Me',
-      ...(me ? { mark: <PickerAvatar name={me.name} avatarUrl={me.avatar_url} /> } : {}),
-    },
-    ...(members.data ?? [])
-      .filter(m => m.email === null || m.email !== me?.email)
-      .map(m => ({
-        value: m.username,
-        label: m.name,
-        group: 'People',
-        mark: <PickerAvatar name={m.name} avatarUrl={m.avatar_url} />,
-      })),
-  ];
   return (
-    <ReportMultiPicker
-      label="People"
-      values={values}
-      options={options}
-      loading={members.isPending}
-      searchable
+    <PeoplePicker
+      values={raw === EVERYONE ? [] : raw ? raw.split(',').filter(Boolean) : ['me']}
       onChange={next =>
         state.set({ users: next.length === 0 ? EVERYONE : next.join(',') === 'me' ? null : next.join(',') })
       }
-      none="Everyone"
-      many={n => `${n} people`}
-      clearLabel="Everyone"
-      clearMark={<Users aria-hidden className="size-5 flex-none p-0.5 text-text-secondary" />}
-      filterPlaceholder="Filter people…"
     />
   );
 }
@@ -160,7 +125,7 @@ export function TimesheetReport() {
             presets={PRESETS}
             onChange={v => state.set({ ...v })}
           />
-          <PeoplePicker state={state} />
+          <TimesheetPeople state={state} />
         </>
       }
       skeleton="sheet"

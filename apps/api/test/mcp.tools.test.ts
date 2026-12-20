@@ -1440,7 +1440,7 @@ describe('knowledge base', () => {
 });
 
 describe('reports', () => {
-  test('run_report runs all nine by name, with the series, and never takes an internal id', async () => {
+  test('run_report runs each report by name, with the series, and never takes an internal id', async () => {
     const a = w.admin.username;
     const bug = await newIssue({ type: 'Bug', assignees: [a], start_date: '2026-09-01', due_date: '2026-09-04' });
     const next = await newIssue({
@@ -1510,6 +1510,181 @@ describe('reports', () => {
     expect(badQuery.text).toContain('Valid values for `query`');
     const noScope = await tool(t.reader, 'run_report', { report: 'issues-per-project' });
     expect(noScope.isError).toBe(false);
+  });
+
+  describe('issue flow', () => {
+    const FL = 'FL';
+    const WINDOW = { projects: [FL], from: '2026-12-07', to: '2026-12-18' };
+    const MEASURES = [
+      { name: 'Opened', color: 'blue', event: 'created', credit: 'created_by' },
+      { name: 'Closed', color: 'green', event: 'status', into: ['Fixed', 'Closed'], credit: 'actor' },
+      {
+        name: 'Rejected',
+        color: 'red',
+        event: 'status',
+        into: ["Won't fix", 'Duplicate', "Can't Reproduce"],
+        credit: 'created_by',
+        show_rate: true,
+      },
+      {
+        name: 'Test failed',
+        color: 'orange',
+        event: 'status',
+        from: ['Fixed', 'Closed'],
+        into: ['Reopened'],
+        credit: 'actor',
+      },
+    ];
+    const backdate = async (n: number, created: string, moved: string) => {
+      const issue = `(select i.id from issues i join projects p on p.id = i.project_id
+        where p.org_id = ${w.repos.ctx.orgId} and p.key = '${FL}' and i.key_number = ${n})`;
+      await w.db.execute(`update issues set created_at = '${created}' where id = ${issue}`);
+      await w.db.execute(
+        `update issue_activity set created_at = '${moved}' where issue_id = ${issue} and field = 'status'`,
+      );
+    };
+
+    beforeAll(async () => {
+      const project = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Flow Lab', key: FL });
+      if (project.statusCode !== 201) throw new Error(project.body);
+      await w.call(w.admin, 'POST', `/v1/projects/${FL}/members`, {
+        username: w.contributor.username,
+        role: 'contributor',
+      });
+      for (const title of ['Login loops', 'Typo on the invoice']) {
+        const res = await w.call(w.contributor, 'POST', '/v1/issues', { project: FL, title, type: 'Bug' });
+        if (res.statusCode !== 201) throw new Error(res.body);
+      }
+      await w.call(w.admin, 'PATCH', `/v1/issues/${FL}-1`, { status: 'Fixed' });
+      await w.call(w.contributor, 'PATCH', `/v1/issues/${FL}-2`, { status: "Won't fix" });
+      await backdate(1, '2026-12-10T05:00:00Z', '2026-12-18T04:30:00Z');
+      await backdate(2, '2026-12-11T05:00:00Z', '2026-12-12T05:00:00Z');
+      const sprint = await w.call(w.admin, 'POST', `/v1/projects/${FL}/sprints`, {
+        name: 'Flow sprint',
+        start_date: '2026-12-07',
+        end_date: '2026-12-18',
+      });
+      if (sprint.statusCode !== 201) throw new Error(sprint.body);
+    });
+
+    test('set_issue_flow_setup saves what get_issue_flow_setup reads back, and reset restores the defaults', async () => {
+      const before = await ok(t.admin, 'get_issue_flow_setup', { project: FL });
+      expect(before).toContain('**Issue flow setup of FL** — the defaults');
+      expect(before).toContain('**Opened** (blue) — issues created; credited to who created it; counts issues');
+
+      const saved = await ok(t.admin, 'set_issue_flow_setup', { project: FL, measures: MEASURES });
+      expect(saved).toContain('Saved 4 measures for FL.');
+      const read = await ok(t.admin, 'get_issue_flow_setup', { project: FL });
+      expect(read).toContain('**Issue flow setup of FL** — saved');
+      expect(read).toContain(
+        "**Rejected** (red) — moves into Can't Reproduce, Duplicate or Won't fix; credited to who created the issue; counts moves; rate: of the issues each person opened in the period, how many are in these statuses now",
+      );
+      expect(read).toContain(
+        '**Test failed** (orange) — moves from Fixed or Closed into Reopened; credited to who moved it; counts moves',
+      );
+      expect(read).toContain("Won't fix (cancelled)");
+
+      const unknown = await tool(t.admin, 'set_issue_flow_setup', {
+        project: FL,
+        measures: [{ name: 'Shipped', color: 'green', event: 'status', into: ['Shipped'], credit: 'actor' }],
+      });
+      expect(unknown.isError).toBe(true);
+      expect(unknown.text).toContain('Fixed');
+
+      const both = await tool(t.admin, 'set_issue_flow_setup', { project: FL, measures: MEASURES, reset: true });
+      expect(both.code).toBe('mcp.invalid_arguments');
+      expect(mutations()).toEqual([]);
+      const neither = await tool(t.admin, 'set_issue_flow_setup', { project: FL });
+      expect(neither.code).toBe('mcp.invalid_arguments');
+
+      const denied = await tool(t.contributor, 'set_issue_flow_setup', { project: FL, reset: true });
+      expect(denied.isError).toBe(true);
+    });
+
+    test('run_report states each rule and renders counts and rates per person', async () => {
+      await ok(t.admin, 'set_issue_flow_setup', { project: FL, measures: MEASURES });
+      const text = await ok(t.admin, 'run_report', { report: 'issue-flow', ...WINDOW });
+      expect(text).toContain('**Issue flow** — in FL, 7 Dec 2026 – 18 Dec 2026');
+      expect(text).toContain('**Closed** — moves into Fixed or Closed; credited to who moved it; counts moves');
+      expect(text).toContain('**Opened** — issues created; credited to who created it; counts issues');
+      expect(text).toContain('| Person | Opened | Closed | Rejected | Test failed | Rejected rate |');
+      expect(text).toContain(`| @${w.admin.username}`);
+      expect(text).toMatch(
+        new RegExp(`\\| @${w.contributor.username}[^|]* \\| 2 \\| 0 \\| 1 \\| 0 \\| 1 of 2 · 50% \\|`),
+      );
+      expect(text).toContain('| Total | 2 | 1 | 1 | 0 | 1 of 2 · 50% |');
+      expect(text).toContain('Chart:');
+      expect(text).toContain('list_issue_flow_events');
+
+      const weekly = await ok(t.admin, 'run_report', { report: 'issue-flow', ...WINDOW, interval: 'week' });
+      expect(weekly).toContain('| Week from |');
+      const sprint = await ok(t.admin, 'run_report', { report: 'issue-flow', projects: [FL], sprint: 'Flow sprint' });
+      expect(sprint).toContain('7 Dec 2026 – 18 Dec 2026');
+      expect(sprint).toContain('| Total | 2 | 1 | 1 | 0 | 1 of 2 · 50% |');
+      const stray = await tool(t.admin, 'run_report', { report: 'issue-flow', ...WINDOW, group_by: 'user' });
+      expect(stray.code).toBe('mcp.invalid_arguments');
+      expect(stray.text).toContain('Unknown argument group_by');
+      expect(stray.text).toContain('interval');
+    });
+
+    test('list_issue_flow_events lists the issues behind a count', async () => {
+      const text = await ok(t.admin, 'list_issue_flow_events', {
+        measure: 'Rejected',
+        credited: w.contributor.username,
+        ...WINDOW,
+      });
+      expect(text).toContain(`${FL}-2`);
+      expect(text).toContain('Typo on the invoice');
+      expect(text).toContain("Open → Won't fix");
+      expect(text).not.toContain(`${FL}-1 `);
+
+      const opened = await ok(t.admin, 'list_issue_flow_events', { measure: 'Opened', ...WINDOW });
+      expect(opened).toContain(`${FL}-1`);
+      expect(opened).toContain(`${FL}-2`);
+      expect(opened.indexOf(`${FL}-2`)).toBeLessThan(opened.indexOf(`${FL}-1`));
+      expect(opened).toContain('created');
+
+      const system = await ok(t.admin, 'list_issue_flow_events', { measure: 'Closed', credited: 'system', ...WINDOW });
+      expect(system).toContain('No events');
+
+      const unknown = await tool(t.admin, 'list_issue_flow_events', { measure: 'Shipped', ...WINDOW });
+      expect(unknown.code).toBe('report.issue_flow.unknown_measure');
+      expect(unknown.text).toContain('`Rejected`');
+    });
+
+    test('a credit matches whatever its casing, and a measure counting moves says how many issues', async () => {
+      const cased = MEASURES.map(m => ({ ...m, credit: m.credit === 'created_by' ? 'Created by' : 'Actor' }));
+      const saved = await ok(t.admin, 'set_issue_flow_setup', { project: FL, measures: cased });
+      expect(saved).toContain('**Rejected** (red) — moves into');
+      expect(saved).toContain('credited to who created the issue');
+      const long = await tool(t.admin, 'set_issue_flow_setup', {
+        project: FL,
+        measures: [{ ...MEASURES[0], credit: 'x'.repeat(41) }],
+      });
+      expect(long.code).toBe('mcp.invalid_arguments');
+      expect(mutations()).toEqual([]);
+
+      for (const [who, status] of [
+        [w.admin, 'Reopened'],
+        [w.contributor, 'Fixed'],
+        [w.admin, 'Reopened'],
+      ] as const) {
+        const res = await w.call(who, 'PATCH', `/v1/issues/${FL}-1`, { status });
+        if (res.statusCode !== 200) throw new Error(res.body);
+      }
+      const today = await ok(t.admin, 'run_report', { report: 'issue-flow', projects: [FL], period: 'today' });
+      expect(today).toContain(
+        '**Test failed** — moves from Fixed or Closed into Reopened; credited to who moved it; counts moves; on 1 issue',
+      );
+      expect(today).toContain('**Closed** — moves into Fixed or Closed; credited to who moved it; counts moves\n');
+    });
+
+    test('reset: true puts the defaults back', async () => {
+      const reset = await ok(t.admin, 'set_issue_flow_setup', { project: FL, reset: true });
+      expect(reset).toContain('Reset FL to the defaults.');
+      expect(reset).not.toContain('Test failed');
+      expect(await ok(t.admin, 'get_issue_flow_setup', { project: FL })).toContain('— the defaults');
+    });
   });
 });
 

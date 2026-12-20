@@ -150,7 +150,7 @@ export const CLICKUP_COMPARISON: Comparison = {
       capability: 'Reports',
       ours: {
         support: 'yes',
-        note: 'Nine reports, from burndown to timesheet, each scoped by a query, readable by an agent and exportable as CSV.',
+        note: 'Ten reports, from burndown to timesheet, each scoped by a query, readable by an agent and exportable as CSV.',
         source: ours('Reports manual', REPORTS_MANUAL_PATH),
       },
       theirs: {
