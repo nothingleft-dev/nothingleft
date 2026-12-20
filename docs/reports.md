@@ -311,7 +311,7 @@ organisation's calendar, and a closing `Total` row where the report has totals:
 | Time | `group, value, spent, spent_minutes, estimate, estimate_minutes, difference, difference_minutes, share` |
 | Gantt | `key, title, group, start_date, due_date, status, assignees, depends_on, scheduled` (missing dates follow, `scheduled` false) |
 | Timesheet | `user, username, <each date>, total, total_minutes` |
-| Issue flow | `user, username, <each measure name in snake_case>, <rated measure>_of, <rated measure>_rate` |
+| Issue flow | `user, username, <each measure name in snake_case>, <rated measure>_count, <rated measure>_of, <rated measure>_rate`; rate cells empty where the report shows none |
 
 A number keeps its sign; formula-leading text is quoted, as in every CSV.
 
@@ -524,7 +524,8 @@ work types* ([permissions.md](./permissions.md)) and land in the audit log as a 
 - **Scope** (`q`, `view`, `projects`) picks issues by their current state, as every other report
   does; deleted issues are out.
 - **Period**: `period` (the date words), `from` + `to`, or `sprint` — `PROJ/<name>`, or a name
-  when one project is in scope. A sprint runs from its start date (else when it was started) to
+  when one project is in scope. A sprint runs from the earlier of its start date and the day it
+  was started (a sprint started ahead of its planned date keeps those days) to
   its completion, to today while active, or to its end date while planned. At most 366 days;
   This week by default. Days are the caller's timezone; weeks start on the organisation's day.
   A sprint together with a period is `400 report.issue_flow.sprint_and_period`; a sprint with no
@@ -547,8 +548,9 @@ work types* ([permissions.md](./permissions.md)) and land in the audit log as a 
   `users` (usernames, `me`) exactly those people are listed, a named person with nothing
   recorded as a row of zeros, and System and No value are left out; the totals then cover only
   them. The totals and the trend count distinct events, not the column sums.
-- **Empty**: `no_flow` when every measure's total is 0, with the period, the scope and the
-  people as filters to widen.
+- **Empty**: `no_flow` when every measure's total is 0, with the period and the scope as filters
+  to widen; a single day reads *on 20 Dec 2026*. Never with `users`, whose people each keep a
+  row of zeros, nor when a move is unrecognised, so the note naming its statuses still shows.
 
 ### Several projects
 
@@ -566,7 +568,7 @@ that has both a created measure and that measure.
 |---|---|---|
 | `GET /v1/reports/issue-flow` | *View reports* | the scope, the period or `sprint`, `interval`, `users` |
 | `GET /v1/reports/issue-flow/export.csv` | *Export report to CSV* | the same |
-| `GET /v1/reports/issue-flow/events` | *View reports* | the same, plus `measure` (its name), `credited` (a username, `me`, `system` or `none`), `bucket` (a bucket's start date), `limit` (50, at most 100), `offset` |
+| `GET /v1/reports/issue-flow/events` | *View reports* | the same, plus `measure` (its name), `credited` (a username, `me`, `system` or `none`; `@` before it always means a username), `bucket` (a bucket's start date), `limit` (50, at most 100), `offset` |
 | `GET /v1/projects/{key}/issue-flow` | *Read project* | the project's setup, `is_default`, `can_edit`, its statuses and person fields |
 | `PUT /v1/projects/{key}/issue-flow` | *Manage statuses, priorities, types, work types* | the whole list; statuses by name, credit as `actor` / `created_by` / `assignee` / `field` with a slug |
 | `DELETE /v1/projects/{key}/issue-flow` | the same | back to the defaults |
@@ -578,8 +580,11 @@ System, No value, or an event credited to several people). An unknown measure is
 
 ### CSV
 
-`user, username, <each measure name in snake_case>, <rated measure>_of, <rated measure>_rate`,
-one row per table row, then a closing `Total` row.
+`user, username, <each measure name in snake_case>, <rated measure>_count, <rated measure>_of,
+<rated measure>_rate`, one row per table row, then a closing `Total` row; *5 of 18 · 28%* is
+`5,18,28`. The three rate cells are empty, never 0, where the report shows *–*: System, the
+no-value row, and anyone who opened nothing in the period. A measure name with no letter or digit
+is `measure_<n>` (its position, from 1); a repeated id gets `_2`, `_3`, so headers are unique.
 
 ### MCP
 

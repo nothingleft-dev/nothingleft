@@ -6968,11 +6968,13 @@ paths:
         issue now; a measure with several credited people counts an issue once in the totals
         (`multi_valued`). A measure with `show_rate` also carries, per row, how many of the
         issues opened in the period are in its statuses now. `unrecognised` counts status
-        moves in the period that no measure's status names cover.
+        moves in the period whose old or new status name is no current status of the issue's
+        project.
 
         Scoped like every report (reports.md § Implementation). A period of more than 366 days
         is `400 report.period_too_long`. A period without any counted event answers `200` with
-        `empty.reason` `no_flow`. Cached per caller for five minutes, invalidated by any write
+        `empty.reason` `no_flow`, unless `users` names people (each still gets a row) or a move
+        is unrecognised; then `empty` is null and the rows carry zeros. Cached per caller for five minutes, invalidated by any write
         in the organisation.
       tags: [reports]
       parameters:
@@ -7007,9 +7009,11 @@ paths:
       summary: Issue flow as CSV
       description: |
         The same report as the JSON, without an envelope (api-conventions.md § Rules). Columns:
-        `user, username, <each measure name in snake_case>`, then `<measure>_of, <measure>_rate`
-        for each measure with `show_rate`, and a `Total` row; System and the no-value row have an
-        empty `username`. Formula-leading text cells are quoted. Errors use the error envelope.
+        `user, username, <each measure name in snake_case>` (a repeated name gets `_2`, `_3`; a
+        name with no letters or digits is `measure_<n>`), then `<measure>_count, <measure>_of,
+        <measure>_rate` for each measure with `show_rate`, and a `Total` row. The three rate cells
+        are empty where the report shows none: System, the no-value row, and anyone who opened
+        nothing in the period. System and the no-value row have an empty `username`. Formula-leading text cells are quoted. Errors use the error envelope.
       tags: [reports]
       parameters:
         - $ref: '#/components/parameters/XOrganization'
@@ -7060,7 +7064,7 @@ paths:
         - { name: interval, in: query, schema: { type: string, enum: [day, week, month] }, description: 'The bucket size of the series; absent picks one from the length of the period.' }
         - { name: users, in: query, schema: { type: string, example: 'alex,casey,me' }, description: 'Comma-separated usernames or `me`: only these people are credited, and each gets a row even with nothing recorded; an unknown one is `400 report.unknown_user` with the members.' }
         - { name: measure, in: query, required: true, schema: { type: string, example: Closed }, description: 'A measure name, case-insensitive.' }
-        - { name: credited, in: query, schema: { type: string, example: casey }, description: 'A username, `system` or `none` (the no-value row); an unknown username is `400 report.unknown_user`.' }
+        - { name: credited, in: query, schema: { type: string, example: casey }, description: 'A username, `system` or `none` (the no-value row). A value starting with `@` is always a username, so `@system` is the member called system; an unknown username is `400 report.unknown_user`.' }
         - { name: bucket, in: query, schema: { type: string, format: date }, description: 'The start date of one series bucket.' }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
@@ -10640,7 +10644,7 @@ components:
           type: object
           required: [count, statuses]
           properties:
-            count: { type: integer }
+            count: { type: integer, description: "Status moves in the period whose old or new status name is no current status of the issue's project; no measure counts them." }
             statuses: { type: array, items: { type: string }, description: 'Up to ten names.' }
         truncated: { type: boolean }
     IssueFlowEvent:

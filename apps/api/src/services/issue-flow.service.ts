@@ -243,7 +243,6 @@ export function issueFlowService({ access, issueFlow, schema, customFields, inTr
       return dto;
     },
 
-    /** Deletes the project's measures; it counts by the category defaults again. */
     async resetSetup(
       principal: Principal,
       key: string,

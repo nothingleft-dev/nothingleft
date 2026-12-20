@@ -10,3 +10,4 @@ export * from './calendar-date.ts';
 export * from './git-references.ts';
 export * from './field-name.ts';
 export * from './time-zone.ts';
+export * from './csv-header.ts';

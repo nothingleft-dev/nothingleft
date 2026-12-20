@@ -37,7 +37,7 @@ export const SITEMAP_PAGES = {
   '/docs/knowledge-base': { lastmod: '2026-11-17T22:11:28+05:30' },
   '/docs/git': { lastmod: '2026-12-10T22:30:00+05:30' },
   '/docs/automations': { lastmod: '2026-11-17T22:11:28+05:30' },
-  '/docs/mcp-tools': { lastmod: '2026-12-10T22:30:00+05:30' },
+  '/docs/mcp-tools': { lastmod: '2026-12-20T12:00:00+05:30' },
   '/docs/account-security': { lastmod: '2026-11-17T22:11:28+05:30' },
   '/docs/permissions': { lastmod: '2026-12-20T12:00:00+05:30' },
   '/docs/notifications': { lastmod: '2026-11-17T22:11:28+05:30' },

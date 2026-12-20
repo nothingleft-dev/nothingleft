@@ -88,8 +88,10 @@ import type { Analytics } from '@nothingleft/analytics';
 import {
   addCalendarDays,
   calendarDaysBetween,
+  csvId,
   formatCalendarDate,
   formatDuration,
+  uniqueCsvHeaders,
   workingDaysBetween,
   type WorkCalendar,
   type WorkWeek,
@@ -1448,7 +1450,8 @@ export function reportsService(deps: ReportsDeps) {
     }
     const sprint = await findSprint(s.sc.ctx, project, prefixed ? text.slice(slash + 1).trim() : text);
     const tz = s.sc.scope.timezone;
-    const from = sprint.start_date ?? (sprint.started_at ? dateInZone(sprint.started_at, tz) : null);
+    const started = sprint.started_at ? dateInZone(sprint.started_at, tz) : null;
+    const from = [sprint.start_date, started].filter(d => d !== null).sort()[0];
     if (!from) throw new AppError('report.issue_flow.sprint_not_started', 400, { sprint: sprint.name }, 'sprint');
     const end = sprint.completed_at
       ? dateInZone(sprint.completed_at, tz)
@@ -1465,14 +1468,15 @@ export function reportsService(deps: ReportsDeps) {
 
   function emptyFlow(filters: ReportFilter[], period: WorkPeriod): ReportEmpty {
     const params = { from: formatCalendarDate(period.from), to: formatCalendarDate(period.to) };
+    const day = period.from === period.to ? '_day' : '';
     const { matched, all } = describes(filters);
     return {
       reason: 'no_flow',
       message: matched
-        ? t('report.empty.no_flow', { ...params, filters: all })
+        ? t(`report.empty.no_flow${day}`, { ...params, filters: all })
         : all
-          ? t('report.empty.no_flow_qualified', { ...params, filters: all })
-          : t('report.empty.no_flow_anywhere', params),
+          ? t(`report.empty.no_flow_qualified${day}`, { ...params, filters: all })
+          : t(`report.empty.no_flow_anywhere${day}`, params),
       filters: [...filters, periodFilter(period)],
     };
   }
@@ -1549,7 +1553,7 @@ export function reportsService(deps: ReportsDeps) {
               },
             ]
           : [];
-        const nothing = assembled.measures.every(m => m.total === 0);
+        const nothing = !users && unrecognised.count === 0 && assembled.measures.every(m => m.total === 0);
         return {
           report: 'issue-flow' as const,
           scope: scopeDto(s, period),
@@ -1739,13 +1743,14 @@ export function reportsService(deps: ReportsDeps) {
           setup.heads.map(m => m.name),
         );
       }
-      const credited = input.credited?.replace(/^@/, '');
+      const credited = input.credited;
+      const sentinel = credited?.startsWith('@') ? undefined : credited?.toLowerCase();
       const credit =
         credited === undefined
           ? undefined
-          : credited.toLowerCase() === 'system'
+          : sentinel === 'system'
             ? FLOW_SYSTEM
-            : credited.toLowerCase() === 'none'
+            : sentinel === 'none'
               ? FLOW_NONE
               : (await resolveUsers(principal, s, [credited], 'credited'))[0]!.username.toLowerCase();
       const page = await deps.issueFlow.flowEvents(
@@ -1905,27 +1910,34 @@ export function csvLines(report: ReportOutputs[ReportName]): string[] {
     }
     case 'issue-flow': {
       const rated = report.measures.flatMap((m, i) => (m.show_rate ? [i] : []));
-      const ids = report.measures.map(m => snakeCase(m.name));
+      const fixed = ['user', 'username'];
+      const ids = uniqueCsvHeaders(
+        report.measures.map((m, i) => csvId(m.name) || `measure_${i + 1}`),
+        fixed,
+      );
+      const rateCells = (rate: IssueFlowReport['totals']['rates'][number] | undefined) =>
+        rate && rate.of > 0 ? [rate.count, rate.of, rate.share] : [null, null, null];
       const line = (
         label: string,
         username: string | null,
         counts: number[],
-        rates: IssueFlowReport['totals']['rates'],
-      ) =>
-        csvLine([label, username, ...counts, ...rated.flatMap(i => [rates[i]?.of ?? null, rates[i]?.share ?? null])]);
+        rates: IssueFlowReport['totals']['rates'] | null,
+      ) => csvLine([label, username, ...counts, ...rated.flatMap(i => rateCells(rates?.[i]))]);
       return [
-        csvLine(['user', 'username', ...ids, ...rated.flatMap(i => [`${ids[i]}_of`, `${ids[i]}_rate`])]),
-        ...report.rows.map(r => line(r.label, r.member?.username ?? null, r.counts, r.rates)),
+        csvLine(
+          uniqueCsvHeaders([
+            ...fixed,
+            ...ids,
+            ...rated.flatMap(i => [`${ids[i]}_count`, `${ids[i]}_of`, `${ids[i]}_rate`]),
+          ]),
+        ),
+        ...report.rows.map(r =>
+          line(r.label, r.member?.username ?? null, r.counts, r.kind === 'person' ? r.rates : null),
+        ),
         line(total, null, report.totals.counts, report.totals.rates),
       ];
     }
   }
 }
-
-const snakeCase = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '_')
-    .replace(/^_+|_+$/g, '');
 
 export type ReportsService = ReturnType<typeof reportsService>;

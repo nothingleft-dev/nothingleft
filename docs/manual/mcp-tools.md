@@ -1100,7 +1100,7 @@ The issues behind an issue flow count, newest first: one `measure`, optionally o
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `measure` | string | yes | By name. |
-| `credited` | string |  | A person, `system` or `none`. |
+| `credited` | string |  | A person (`@name` always means a person), `system` or `none`. |
 | `bucket` | string |  | Its first day. |
 | `query` | string |  |  |
 | `view` | string |  |  |

@@ -279,8 +279,9 @@ for it in the project's settings.
 
 Every report exports to CSV with the same numbers as the chart: durations read `1w 1d 1h 1m`
 with your organisation's working day and week, and totals close the file. Anyone who can see a
-report can export it. Issue flow writes a column per measure, and `_of` and `_rate` columns for
-each rate.
+report can export it. Issue flow writes a column per measure, and `_count`, `_of` and `_rate`
+columns for each rate - *5 of 18 · 28%* is `5`, `18` and `28` - left empty wherever the report
+shows *–*.
 
 ## Asking an agent
 

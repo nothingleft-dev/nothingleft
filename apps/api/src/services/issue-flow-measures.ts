@@ -36,7 +36,6 @@ export type MergedMeasure = {
   rules: MergedRule[];
 };
 
-/** A measure with its statuses as rows, before lowercasing: what the setup DTO shows. */
 export type MeasureStatuses = Omit<ResolvedMeasure, 'into' | 'from'> & {
   into: ProjectStatus[];
   from: ProjectStatus[] | null;

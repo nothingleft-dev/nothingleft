@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
-import { ArrowDown, ArrowUp, Bot, Info } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bot, Info, TriangleAlert } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import type { IssueFlowCredit, IssueFlowReport as IssueFlow, MemberRef, PaletteHue, Sprint } from '@nothingleft/types';
 import { StatRow, type Stat } from '@components/dashboard/stat-row';
@@ -265,7 +265,7 @@ function FlowSummary({
 
 interface Drill {
   measure: Measure;
-  /** A username, `system` or `none`; absent for a column's total. */
+  /** `@username`, `system` or `none`; absent for a column's total. */
   credited?: string;
   bucket?: { from: string; to: string };
   who: string;
@@ -291,7 +291,11 @@ function IssueFlowBody({
         label: m.name,
         mark: <Swatch paint={paintOf(m.color)} />,
         value: formatCount(m.total),
-        below: (
+        below: m.empty_rule ? (
+          <span className="text-xs">
+            <NoStatuses>No statuses left, so it counts nothing</NoStatuses>
+          </span>
+        ) : (
           <span className="text-xs text-text-secondary">
             {[credit?.short ?? 'credit differs by project', spread ? `on ${plural(m.distinct_issues, 'issue')}` : null]
               .filter(Boolean)
@@ -505,7 +509,6 @@ function sortRows(rows: readonly Row[], sort: Sort): Row[] {
   const sorted = people.toSorted((a, b) => {
     const x = sortValue(a, sort.key);
     const y = sortValue(b, sort.key);
-    // A person with no rate has nothing to rank, so sits last whichever way the column runs.
     if (x === null || y === null) {
       return x === y ? a.label.localeCompare(b.label) : x === null ? 1 : -1;
     }
@@ -536,7 +539,7 @@ function FlowTable({ data, scope, stale }: { data: IssueFlow; scope: ReportQuery
   const heading = (
     key: SortKey,
     title: ReactNode,
-    sub: string | null,
+    sub: ReactNode,
     info?: ReactNode,
     align: 'left' | 'right' = 'right',
   ) => {
@@ -617,7 +620,7 @@ function FlowTable({ data, scope, stale }: { data: IssueFlow; scope: ReportQuery
                   <Swatch paint={paintOf(m.color)} />
                   {m.name}
                 </>,
-                measureCredit(m)?.short ?? 'differs by project',
+                m.empty_rule ? <NoStatuses>no statuses</NoStatuses> : (measureCredit(m)?.short ?? 'differs by project'),
                 <MeasureInfo measure={m} />,
               ),
             )}
@@ -626,7 +629,7 @@ function FlowTable({ data, scope, stale }: { data: IssueFlow; scope: ReportQuery
         </thead>
         <tbody>
           {rows.map(row => {
-            const credited = row.kind === 'person' ? (row.member?.username ?? row.label) : row.kind;
+            const credited = row.kind === 'person' ? `@${row.member?.username ?? row.label}` : row.kind;
             const idle = row.counts.every(c => c === 0);
             return (
               <tr key={`${row.kind}-${credited}`} className="border-b border-border-subtle">
@@ -663,11 +666,19 @@ function FlowTable({ data, scope, stale }: { data: IssueFlow; scope: ReportQuery
       </table>
       {data.truncated ? (
         <p className="mt-2 text-xs text-text-secondary">
-          Only the first {formatCount(data.rows.filter(r => r.kind === 'person').length)} people are listed; the totals
-          count everyone.
+          Only the {formatCount(data.rows.length)} rows with the most activity are listed; the totals count everyone.
         </p>
       ) : null}
     </div>
+  );
+}
+
+function NoStatuses({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-warning-fg">
+      <TriangleAlert aria-hidden className="size-3 flex-none" />
+      {children}
+    </span>
   );
 }
 

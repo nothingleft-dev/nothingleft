@@ -497,7 +497,7 @@ function renderIssueFlow(r: IssueFlowReport): string {
     r.unrecognised.count
       ? `${r.unrecognised.count} status ${r.unrecognised.count === 1 ? 'change names a status' : 'changes name statuses'} these projects no longer have, so ${r.unrecognised.count === 1 ? 'it is' : 'they are'} not counted: ${r.unrecognised.statuses.map(code).join(', ')}.`
       : null,
-    r.truncated ? `Only the first ${r.rows.length} rows are listed.` : null,
+    r.truncated ? `Only the ${r.rows.length} rows with the most activity are listed; Total counts everyone.` : null,
     trend
       ? join(
           `Chart: one bar per measure for each ${r.interval}; this is the series.`,
@@ -735,7 +735,13 @@ export const listIssueFlowEvents = defineTool({
     "The issues behind an issue flow count, newest first: one `measure`, optionally one row (`credited`) and trend `bucket`. Other arguments as run_report's.",
   input: z.strictObject({
     measure: z.string().trim().min(1).max(ISSUE_FLOW_MEASURE_NAME_MAX).describe('By name.'),
-    credited: z.string().trim().min(1).max(100).optional().describe('A person, `system` or `none`.'),
+    credited: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('A person (`@name` always means a person), `system` or `none`.'),
     bucket: arg.calendarDate.optional().describe('Its first day.'),
     query: z.string().max(2000).optional(),
     view: z.string().trim().min(1).max(100).optional(),
@@ -753,12 +759,9 @@ export const listIssueFlowEvents = defineTool({
   kind: 'read',
   endpoints: ['GET /v1/reports/issue-flow/events'],
   async run(ctx, args) {
-    const credited =
-      args.credited === undefined
-        ? undefined
-        : ['system', 'none'].includes(args.credited.toLowerCase())
-          ? args.credited.toLowerCase()
-          : await username(ctx, args, args.credited);
+    const sentinel = ['system', 'none'].find(word => word === args.credited?.toLowerCase());
+    const member = args.credited === undefined || sentinel ? undefined : await username(ctx, args, args.credited);
+    const credited = sentinel ?? (member === undefined || member === 'me' ? member : `@${member}`);
     const res = await ctx.api.get<IssueFlowEvent[]>('/v1/reports/issue-flow/events', {
       ...scopeOf(args.org),
       query: {
@@ -781,15 +784,15 @@ export const listIssueFlowEvents = defineTool({
     const zone = await ctx.timeZone();
     const total = res.pagination?.total ?? res.data.length;
     const who =
-      credited === undefined
-        ? null
-        : credited === 'system'
-          ? 'System'
-          : credited === 'none'
-            ? 'the no-value row'
-            : credited === 'me'
+      sentinel === 'system'
+        ? 'System'
+        : sentinel === 'none'
+          ? 'the no-value row'
+          : member === undefined
+            ? null
+            : member === 'me'
               ? 'you'
-              : handle(credited);
+              : handle(member);
     return {
       markdown: join(
         `**${args.measure}** — ${total} ${total === 1 ? 'event' : 'events'}${who ? `, credited to ${who}` : ''}${

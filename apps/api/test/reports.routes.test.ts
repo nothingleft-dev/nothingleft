@@ -709,7 +709,64 @@ describe('issue flow', () => {
   test('a period with nothing says so', async () => {
     const data = await flow(w.admin, { projects: PP, period: '2026-01' });
     expect(data.empty.reason).toBe('no_flow');
+    expect(data.empty.message).toContain('between');
     expect(data.rows).toEqual([]);
+    const day = await flow(w.admin, { projects: PP, from: '2026-01-05', to: '2026-01-05' });
+    expect(day.empty.message).toContain('on 5 Jan 2026');
+    expect(day.empty.message).not.toContain('between');
+  });
+
+  test('named people keep their rows of zeros when nothing happened', async () => {
+    const data = await flow(w.admin, {
+      projects: PP,
+      period: '2026-01',
+      users: `${w.observer.username},${w.contributor.username}`,
+    });
+    expect(data.empty).toBeNull();
+    expect(
+      data.rows.map((r: { member: { username: string }; counts: number[] }) => [r.member.username, r.counts]),
+    ).toEqual([
+      [w.contributor.username, [0, 0, 0, 0]],
+      [w.observer.username, [0, 0, 0, 0]],
+    ]);
+  });
+
+  test('a period whose every move is unrecognised is not empty, so the note can name them', async () => {
+    const created = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Unknown Units', key: 'UN' });
+    if (created.statusCode !== 201) throw new Error(created.body);
+    const issue = await w.call(w.admin, 'POST', '/v1/issues', { project: 'UN', title: 'Renamed away', type: 'Bug' });
+    if (issue.statusCode !== 201) throw new Error(issue.body);
+    expect((await w.call(w.admin, 'PATCH', '/v1/issues/UN-1', { status: 'Fixed' })).statusCode).toBe(200);
+    const row = `(select i.id from issues i join projects p on p.id = i.project_id
+      where p.org_id = ${w.repos.ctx.orgId} and p.key = 'UN' and i.key_number = 1)`;
+    await w.db.execute(`update issues set created_at = '2026-10-01T05:00:00Z' where id = ${row}`);
+    await w.db.execute(
+      `update issue_activity set created_at = '2026-11-10T05:00:00Z' where issue_id = ${row} and field = 'status'`,
+    );
+    const renamed = await w.call(w.admin, 'PATCH', '/v1/projects/UN/statuses/Fixed', { name: 'Mended' });
+    expect(renamed.statusCode).toBe(200);
+    const data = await flow(w.admin, { projects: 'UN', period: '2026-11' });
+    expect(data.totals.counts.every((n: number) => n === 0)).toBe(true);
+    expect(data.unrecognised).toEqual({ count: 1, statuses: ['Fixed'] });
+    expect(data.empty).toBeNull();
+  });
+
+  test('an active sprint started ahead of its start date runs from the day it started', async () => {
+    const created = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Sprint Forward', key: 'SF' });
+    if (created.statusCode !== 201) throw new Error(created.body);
+    const sprint = await w.call(w.admin, 'POST', '/v1/projects/SF/sprints', {
+      name: 'Early',
+      start_date: '2027-01-05',
+      end_date: '2027-01-15',
+    });
+    if (sprint.statusCode !== 201) throw new Error(sprint.body);
+    const started = await w.call(w.admin, 'POST', '/v1/projects/SF/sprints/Early/start', {
+      start_date: '2027-01-05',
+    });
+    expect(started.statusCode).toBe(200);
+    const data = await flow(w.admin, { sprint: 'SF/Early' });
+    expect(data.scope.period.from < '2027-01-05').toBe(true);
+    expect(data.scope.period.from).toBe(data.scope.period.to);
   });
 
   test('results are cached until a status change moves the data version', async () => {
@@ -749,6 +806,11 @@ describe('issue flow', () => {
       const system = await events(w.admin, { measure: 'Opened', credited: 'system' });
       expect(system.statusCode).toBe(200);
       expect(system.json().data).toEqual([]);
+      const member = await events(w.admin, { measure: 'Opened', credited: '@system' });
+      expect(member.statusCode).toBe(400);
+      expect(member.json().error.code).toBe('report.unknown_user');
+      const handle = await events(w.admin, { measure: 'Closed', credited: `@${w.admin.username}` });
+      expect(handle.json().data).toHaveLength(1);
       const none = await events(w.admin, { measure: 'Closed', credited: 'none' });
       expect(none.statusCode).toBe(200);
       expect(none.json().data).toEqual([]);
@@ -797,9 +859,13 @@ describe('issue flow', () => {
       expect(rows.at(-1)![0]).toBe('Total');
     });
 
-    test('a rated measure adds its _of and _rate, and a formula-leading name is not left leading', async () => {
+    test('a rated measure adds its _count, _of and _rate, and a formula-leading name is not left leading', async () => {
       const created = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Rate Room', key: 'RR' });
       if (created.statusCode !== 201) throw new Error(created.body);
+      await w.call(w.admin, 'POST', '/v1/projects/RR/members', {
+        username: w.contributor.username,
+        role: 'contributor',
+      });
       const setup = await w.call(w.admin, 'PUT', '/v1/projects/RR/issue-flow', {
         measures: [
           { name: 'Opened', color: 'blue', event: 'created', credit: { kind: 'created_by' } },
@@ -814,8 +880,25 @@ describe('issue flow', () => {
         ],
       });
       if (setup.statusCode !== 200) throw new Error(setup.body);
+      for (const title of ['Crash on save', 'Slow search']) {
+        const res = await w.call(w.admin, 'POST', '/v1/issues', { project: 'RR', title, type: 'Bug' });
+        if (res.statusCode !== 201) throw new Error(res.body);
+      }
+      expect((await w.call(w.contributor, 'PATCH', '/v1/issues/RR-1', { status: "Won't fix" })).statusCode).toBe(200);
       const rows = await csv(w.admin, 'issue-flow', { projects: 'RR', period: 'today' });
-      expect(rows[0]).toEqual(['user', 'username', 'opened', 'rejected', 'rejected_of', 'rejected_rate']);
+      expect(rows[0]).toEqual([
+        'user',
+        'username',
+        'opened',
+        'rejected',
+        'rejected_count',
+        'rejected_of',
+        'rejected_rate',
+      ]);
+      const byUser = new Map(rows.slice(1).map(r => [r[1] || r[0], r.slice(2)]));
+      expect(byUser.get(w.admin.username)).toEqual(['2', '0', '1', '2', '50']);
+      expect(byUser.get(w.contributor.username)).toEqual(['0', '1', '', '', '']);
+      expect(byUser.get('Total')).toEqual(['2', '1', '1', '2', '50']);
       expect(rows.flat().every(cell => !/^[=+\-@]/.test(cell))).toBe(true);
     });
   });
