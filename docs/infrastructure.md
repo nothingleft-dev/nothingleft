@@ -286,7 +286,7 @@ PR and every push to `main`; the nightly schedule runs only the report jobs.
 | Job | Runs on | What it does |
 |---|---|---|
 | Lint and typecheck | PR, push | `bun install --frozen-lockfile`, dependency policy, `format:check`, `lint`, `typecheck` |
-| Unit and integration tests | PR, push | Postgres 16 and Redis 7 as GitHub Actions **service containers**, injected as `DATABASE_URL` / `DATABASE_URL_POOLED` / `REDIS_URL` (decided 21 Sep 2026; no Testcontainers library). Migrates, then `bun run test` |
+| Unit and integration tests | PR, push | Postgres 18 and Redis 7 as GitHub Actions **service containers**, injected as `DATABASE_URL` / `DATABASE_URL_POOLED` / `REDIS_URL` (decided 21 Sep 2026; no Testcontainers library). Migrates, then `bun run test` |
 | Migrations apply to a fresh database | PR, push | `db:migrate` from zero on its own empty Postgres, then `db:generate` must leave `packages/db/migrations` untouched — a schema edit without its migration fails here |
 | Build the marketing site | PR, push | `bun run build` in `apps/marketing` on the Node from `engines.node`, so a dependency that raises its Node floor fails here rather than at deploy |
 | **docs-sync** | PR, push | `packages/config/ci/docs-sync.ts` — fails if `apps/api/src/routes/**` changed without `docs/openapi.yaml`. No override label |
@@ -325,7 +325,7 @@ everything. Database migrations run as a release command before the new API
 version takes traffic.
 
 **Running CI's services locally.** `docker compose up -d postgres redis`
-gives the same Postgres 16 and Redis 7; the header of `docker-compose.yml`
+gives the same Postgres 18 and Redis 7; the header of `docker-compose.yml`
 lists the `apps/api/.env` lines that point the API at them (verified
 23 Sep 2026: migrate from zero, boot, `/health/deep` reports `db` and `redis`
 ok, full suite green).

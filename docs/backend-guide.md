@@ -330,7 +330,7 @@ Definition of done is in `CLAUDE.md`.
 - `test/error-catalogue.test.ts` is the catalogue check: every error
   code must resolve to string literals with an `error.<code>` key. Pass codes
   as literals or `ErrorCode`-typed values, never a plain `string`.
-- CI runs the same suite against Postgres 16 and Redis 7 service containers
+- CI runs the same suite against Postgres 18 and Redis 7 service containers
   on a fresh database ([infrastructure.md § CI/CD](./infrastructure.md#cicd)).
 - **Locally, tests can run against the same containers while `bun run dev`
   stays on Neon.** Copy `apps/api/.env.test.example` to `apps/api/.env.test`

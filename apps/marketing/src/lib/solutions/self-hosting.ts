@@ -285,7 +285,7 @@ export const SELF_HOSTING_FAQ: FaqEntry[] = [
   {
     question: 'Does docker-compose.yml run the whole app?',
     answer: [
-      'Yes. Its app profile builds the web app and the API from source and starts them with PostgreSQL 16, Redis 7, RustFS for S3-compatible storage and Mailpit to catch email on a trial. Migrations run before the API starts. On a server, the proxy profile adds Caddy for HTTPS.',
+      'Yes. Its app profile builds the web app and the API from source and starts them with PostgreSQL 18, Redis 7, RustFS for S3-compatible storage and Mailpit to catch email on a trial. Migrations run before the API starts. On a server, the proxy profile adds Caddy for HTTPS.',
       'Settings live in one file, infra/docker/.env. The guide covers a trial on your laptop, a server, upgrades and backups.',
     ],
     link: { href: COMPOSE_GUIDE_PATH, label: 'Self-hosting with Docker Compose' },

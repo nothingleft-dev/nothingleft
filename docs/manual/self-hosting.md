@@ -11,7 +11,7 @@ on AWS](./self-hosting-aws.md).
 | ---------- | ---------------------------------------------------------------------- | ------ |
 | `web`      | The web app, built from `apps/web`                                     | `3000` |
 | `api`      | The REST API, with the MCP endpoint at `/mcp`, built from `apps/api`   | `4000` |
-| `postgres` | PostgreSQL 16 - every issue, comment and setting                       | `5432` |
+| `postgres` | PostgreSQL 18 - every issue, comment and setting                       | `5432` |
 | `redis`    | Redis 7 - rate limits and short-lived caches                           | `6379` |
 | `storage`  | RustFS, an S3-compatible store - attachments in one bucket, avatars in another | `9000` |
 | `mailpit`  | Catches outgoing email so you can read it, until you set up real mail  | `8025` |
@@ -228,6 +228,34 @@ docker compose --env-file infra/docker/.env --profile app --profile proxy up -d 
 
 Back up first. The `migrate` job updates the database before the new API starts. If it fails,
 the command stops before replacing the API, and `logs migrate` says why.
+
+### From PostgreSQL 16 to 18
+
+Installs set up before 20 Dec 2026 run PostgreSQL 16. PostgreSQL 18 cannot open a 16 data
+directory, so the database moves by dump and restore, into a new volume (`postgres18-data`). The
+old volume stays as it was, so you can go back. Before `git pull`, with the old version still
+running:
+
+```sh
+docker compose --env-file infra/docker/.env --profile app --profile proxy stop api web
+docker compose --env-file infra/docker/.env exec -T postgres \
+  pg_dumpall -U nothingleft > nothingleft-pg16-$(date +%F).sql
+```
+
+Then pull, start only the new database, load the dump, and start everything:
+
+```sh
+git pull
+docker compose --env-file infra/docker/.env up -d --wait postgres
+docker compose --env-file infra/docker/.env exec -T postgres \
+  psql -U nothingleft -d postgres < nothingleft-pg16-2026-12-20.sql
+docker compose --env-file infra/docker/.env --profile app --profile proxy up -d --build
+```
+
+The restore reports that the role `nothingleft`, the role `nothingleft_app` and the database
+`nothingleft` already exist; the new database created them on its first start, and the rest of
+the dump loads into them. Once the app works, remove the old volume with
+`docker volume rm <project>_postgres-data` (`docker volume ls` lists it).
 
 ## Backups
 
