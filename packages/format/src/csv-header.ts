@@ -6,7 +6,6 @@ export function csvId(name: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
-/** Each header kept unless already taken (by an earlier one or by `reserved`), else given `_2`, `_3`… */
 export function uniqueCsvHeaders(headers: readonly string[], reserved: readonly string[] = []): string[] {
   const taken = new Set(reserved);
   return headers.map(header => {

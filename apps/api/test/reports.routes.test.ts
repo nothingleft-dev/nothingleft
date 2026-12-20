@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { addCalendarDays } from '@nothingleft/format';
 import { IssueFlowEventSchema, IssueFlowReportSchema, type PatScope } from '@nothingleft/types';
 import { z } from 'zod';
 import { issueWorld, type IssueWorld } from './issue-world.ts';
@@ -754,19 +755,18 @@ describe('issue flow', () => {
   test('an active sprint started ahead of its start date runs from the day it started', async () => {
     const created = await w.call(w.admin, 'POST', '/v1/projects', { name: 'Sprint Forward', key: 'SF' });
     if (created.statusCode !== 201) throw new Error(created.body);
+    const today: string = (await flow(w.admin, { projects: 'SF', period: 'today' })).scope.period.from;
+    const planned = addCalendarDays(today, 10);
     const sprint = await w.call(w.admin, 'POST', '/v1/projects/SF/sprints', {
       name: 'Early',
-      start_date: '2027-01-05',
-      end_date: '2027-01-15',
+      start_date: planned,
+      end_date: addCalendarDays(today, 20),
     });
     if (sprint.statusCode !== 201) throw new Error(sprint.body);
-    const started = await w.call(w.admin, 'POST', '/v1/projects/SF/sprints/Early/start', {
-      start_date: '2027-01-05',
-    });
+    const started = await w.call(w.admin, 'POST', '/v1/projects/SF/sprints/Early/start', { start_date: planned });
     expect(started.statusCode).toBe(200);
     const data = await flow(w.admin, { sprint: 'SF/Early' });
-    expect(data.scope.period.from < '2027-01-05').toBe(true);
-    expect(data.scope.period.from).toBe(data.scope.period.to);
+    expect(data.scope.period).toEqual({ from: today, to: today });
   });
 
   test('results are cached until a status change moves the data version', async () => {
