@@ -640,6 +640,9 @@ describe('issue flow measures', () => {
         await tx.execute(sql`select id from workflow_statuses where project_id = ${projectB} limit 1`)
       ).rows[0] as { id: number };
       expect(foreignStatus).toBeDefined();
+      // PostgreSQL 18 reports an ON DELETE RESTRICT violation as restrict_violation; 16 as a plain FK one.
+      const version = (await tx.execute(sql`show server_version_num`)).rows[0] as { server_version_num: string };
+      const restrict = Number(version.server_version_num) >= 180000 ? '23001' : FK;
       await expectRefusals(tx, [
         [
           'issue_flow_measure_statuses_status_fk',
@@ -653,7 +656,7 @@ describe('issue flow measures', () => {
           sql`insert into issue_flow_measure_statuses (measure_id, status_id, side, project_id, org_id)
               values (${kept.id}, ${status.id}, 'from', ${projectA}, ${orgB})`,
         ],
-        ['issue_flow_measures_credit_field_fk', FK, sql`delete from custom_fields where id = ${field.id}`],
+        ['issue_flow_measures_credit_field_fk', restrict, sql`delete from custom_fields where id = ${field.id}`],
       ]);
       await tx.execute(sql`delete from workflow_statuses where id = ${status.id}`);
       const left = await tx.execute(sql`select 1 from issue_flow_measure_statuses where measure_id = ${kept.id}`);
