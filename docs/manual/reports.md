@@ -209,7 +209,9 @@ have been looked at yet. No rate is highlighted: *1 of 1* says enough next to *5
 ## Setting up Issue flow
 
 **Project settings → Issue flow** lists the project's measures, up to eight, in the order the
-report shows them; drag to reorder. Each has:
+report shows them; drag to reorder. A Project Admin reaches it from the report too: **Issue flow
+settings**, beside *Export CSV*, opens the tab for the project in scope, or lists the projects in
+scope they manage when there are several. Each measure has:
 
 - a **Name** and a **Colour**;
 - **Counts when an issue**: *is created* (at most one measure per project) or *moves into a

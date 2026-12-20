@@ -3,16 +3,18 @@
 import { Fragment, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
-import { ArrowDown, ArrowUp, Bot, Info, TriangleAlert } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bot, ChevronDown, Info, Settings, TriangleAlert } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import type { IssueFlowCredit, IssueFlowReport as IssueFlow, MemberRef, PaletteHue, Sprint } from '@nothingleft/types';
 import { StatRow, type Stat } from '@components/dashboard/stat-row';
 import { RetryButton } from '@components/query-state';
 import { Button } from '@components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@components/ui/dropdown-menu';
 import { Skeleton } from '@components/ui/skeleton';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@components/popover';
 import { IssueKey } from '@components/issue-key';
 import { PersonName } from '@components/former-member-chip';
+import { ProjectMark } from '@components/projects/project-mark';
 import { RelativeTime } from '@components/relative-time';
 import { LoadMore } from '@components/text-button';
 import { PeriodSegment, type SprintChoice, type SprintPeriodValue } from '@components/reports/period-picker';
@@ -31,6 +33,7 @@ import {
   svgFill,
 } from '@components/reports/chart/chart-parts';
 import { useIssueFlowEvents, useReport } from '@hooks/use-reports';
+import { useProjectRoles } from '@hooks/use-project-roles';
 import { useScopeProjects } from '@hooks/use-report-scope';
 import { useSprints } from '@hooks/use-sprints';
 import { ISSUE_FLOW_EVENTS_PAGE, type ReportQuery } from '@lib/api/reports';
@@ -141,6 +144,49 @@ function useSprintChoices(state: ReportState) {
   };
 }
 
+const issueFlowSettings = (key: string) => `/projects/${key}/settings?tab=issue-flow` as Route;
+
+/** The Issue flow tab of each project in scope the viewer can change; a menu when there is more than one. */
+function IssueFlowSettingsLink({ picked }: { picked: string }) {
+  const roles = useProjectRoles();
+  const chosen = picked.split(',').filter(Boolean);
+  const inScope = chosen.length ? chosen.flatMap(key => roles.projects.filter(p => p.key === key)) : roles.projects;
+  const targets = inScope.filter(p => roles.canAdmin(p.key));
+  if (targets.length === 0) return null;
+
+  const label = <span className="max-sm:sr-only">Issue flow settings</span>;
+  if (targets.length === 1)
+    return (
+      <Button variant="outline" size="xs" asChild>
+        <Link href={issueFlowSettings(targets[0]!.key)}>
+          <Settings className="size-3.5" />
+          {label}
+        </Link>
+      </Button>
+    );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="xs">
+          <Settings className="size-3.5" />
+          {label}
+          <ChevronDown className="size-3.5 text-text-muted" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {targets.map(p => (
+          <DropdownMenuItem key={p.key} asChild>
+            <Link href={issueFlowSettings(p.key)}>
+              <ProjectMark project={p} size="xs" />
+              <span className="min-w-0 flex-1 truncate">{p.name}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function IssueFlowReport() {
   const state = useReportState('issue-flow');
   const result = useReport('issue-flow', state.query);
@@ -160,6 +206,7 @@ export function IssueFlowReport() {
       state={state}
       result={result}
       scope={{ query: true, projects: true }}
+      actions={<IssueFlowSettingsLink picked={state.get('projects')} />}
       controls={
         <>
           <PeoplePicker values={people} onChange={next => state.set({ users: next.length ? next.join(',') : null })} />

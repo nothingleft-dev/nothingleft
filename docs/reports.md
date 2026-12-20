@@ -613,6 +613,9 @@ unrecognised line. `get_issue_flow_setup` and `set_issue_flow_setup` (`measures`
   status, Into and From with whole-category shortcuts, *Credited to*, *Also show as a rate*), *Add
   measure* up to eight, and *Reset to defaults*. Read-only for anyone who cannot manage the
   project's statuses.
+- The report header has **Issue flow settings** beside *Export CSV* for a viewer who can manage
+  a project in scope (the picked projects, else every project): a link to that project's tab, or
+  a menu of them, with marks, in the picked order or the sidebar's, when there are several.
 
 ### Analytics
 

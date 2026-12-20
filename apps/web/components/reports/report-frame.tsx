@@ -52,6 +52,8 @@ interface ReportFrameProps<D extends FramedReport> {
   scope: { query: boolean; projects: boolean; project?: string };
   controls?: ReactNode;
   display?: ReactNode;
+  /** A report's own header buttons, before Export CSV; shown even before there is anything to report. */
+  actions?: ReactNode;
   skeleton: SkeletonShape;
   /** The stat row's labels, when the report leads with one, so the skeleton holds its place. */
   skeletonStats?: readonly SkeletonStat[];
@@ -82,6 +84,7 @@ export function ReportFrame<D extends FramedReport>({
   scope,
   controls,
   display,
+  actions,
   skeleton,
   skeletonStats,
   blocked,
@@ -165,13 +168,18 @@ export function ReportFrame<D extends FramedReport>({
           ) : null
         }
         actions={
-          bare ? null : (
-            <ExportButton
-              disabled={!canExport}
-              reason={result.isError ? undefined : 'Nothing to export'}
-              pending={exporter.isPending}
-              onClick={exportCsv}
-            />
+          bare ? (
+            actions
+          ) : (
+            <>
+              {actions}
+              <ExportButton
+                disabled={!canExport}
+                reason={result.isError ? undefined : 'Nothing to export'}
+                pending={exporter.isPending}
+                onClick={exportCsv}
+              />
+            </>
           )
         }
       />
