@@ -123,7 +123,7 @@ export const LINEAR_COMPARISON: Comparison = {
       capability: 'Reporting',
       ours: {
         support: 'yes',
-        note: 'Nine reports, among them burndown, time, Gantt and timesheet. Each exports to CSV with the numbers the chart shows.',
+        note: 'Ten reports, among them burndown, time, Gantt and timesheet. Each exports to CSV with the numbers the chart shows.',
         source: ours('Reports manual', REPORTS_MANUAL),
       },
       theirs: {

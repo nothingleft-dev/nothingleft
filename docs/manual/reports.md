@@ -1,12 +1,12 @@
 # Reports
 
-Nine reports turn your issues and logged time into numbers and charts. Every report is also
+Ten reports turn your issues and logged time into numbers and charts. Every report is also
 available to an AI agent through the [MCP tools](./mcp.md): `run_report` answers with the same
 table the chart is drawn from, so an agent and a chart never disagree.
 
 ## Opening a report
 
-- **Reports** in the sidebar lists all nine; press `g r` from anywhere. Inside a project, `g r`
+- **Reports** in the sidebar lists all ten; press `g r` from anywhere. Inside a project, `g r`
   and the project's own **Reports** entry open the same list scoped to that project.
 - **Timesheets** in the sidebar opens your own time for this week.
 - The address holds every choice you make on a report, so copying it shares exactly what you
@@ -50,7 +50,7 @@ When a report finds nothing, it says which filter did it - *No issues match prio
 in ACME* - and offers to drop each filter in turn. A period is widened to *This month* or *This
 year* rather than dropped.
 
-## The nine
+## The ten
 
 ### Issues per assignee
 
@@ -164,6 +164,99 @@ controls says how long a day and a week are (for example *8-hour days, 5-day wee
 read correctly. On a phone the timesheet lists each person's total for the period; tap a person to
 see their entries and the day each was logged.
 
+### Issue flow
+
+How many issues each person opened, closed, rejected and reopened over a period - the daily count
+a QA lead would otherwise collect from every tester by hand. Each column is a **measure**: a moment
+in an issue's life, and the person it is credited to. Until a project changes anything, the
+measures follow its status categories:
+
+| Measure  | Counts                                                                             | Credited to        |
+| -------- | ---------------------------------------------------------------------------------- | ------------------ |
+| Opened   | an issue being created                                                             | whoever created it |
+| Closed   | a move into any Done status                                                        | whoever moved it   |
+| Rejected | a move into any Cancelled status                                                   | whoever moved it   |
+| Reopened | a move from a Done or Cancelled status back to a Backlog, Unstarted or Started one | whoever moved it   |
+
+Because they follow the categories, a new Done status counts as Closed with no setup.
+
+**Reading it.** Pick the period: **Today**, **This week**, a **Sprint** (when one project is
+picked), **This month** or a range of your own, up to 366 days. **People** names whoever you
+want to see - anyone in the organisation - and a person you name with nothing recorded still gets
+a row of zeros, so you can see who has nothing to show. A sentence says who each measure
+credits; then comes one figure per measure for the whole period, with *on 9 issues* under it
+when some issues moved more than once; then the trend by day, week or month (left out when the
+period is a single day, week or month at that scale); then the table. Click a heading to sort by it - until you do, the first measure
+sorts highest first - and the **ⓘ** beside a measure says exactly what it counts. Click a count
+to see the events behind it, 50 at a time: the issue, when it moved, and from which status. Each
+project can change what its measures count ([Setting up Issue flow](#setting-up-issue-flow)).
+
+- **Opened counts issues; the others count moves.** A bug closed, reopened and closed again in
+  the period is two closes, and the ⓘ says so.
+- **A move between two statuses of the same measure counts nothing.** Fixed → Closed is not a
+  second close when Fixed and Closed both count as Closed.
+- **System** is changes with no person behind them, such as an automation or a git closing word.
+- Credit to the assignee or a person field goes to whoever holds it **now**; an issue with nobody
+  there counts under *Unassigned* or *No QA owner*. An issue with two assignees counts once for
+  each, and the totals count it once.
+
+**Rates.** A measure can also be shown as a rate: of the issues each person opened in the period,
+how many are in that measure's statuses now - *5 of 18 · 28%*. It is not the same as the count:
+*Rejected* counts the rejections that happened in the period, older issues included, while the
+rate follows only the issues that person filed in it. Issues filed in the last day or two may not
+have been looked at yet. No rate is highlighted: *1 of 1* says enough next to *5 of 18*.
+
+## Setting up Issue flow
+
+**Project settings → Issue flow** lists the project's measures, up to eight, in the order the
+report shows them; drag to reorder. Each has:
+
+- a **Name** and a **Colour**;
+- **Counts when an issue**: *is created* (at most one measure per project) or *moves into a
+  status*;
+- **Into**, the statuses that count, and optionally **From**: the move counts only when the issue
+  came from one of these. Picking a whole category adds its statuses as they are that day;
+- **Credited to**: who moved it, *Created by*, *Assignee*, or any person field of the project;
+- **Also show as a rate**, for a measure that counts moves, when the project has a measure that
+  counts created issues.
+
+For example, a QA team in Partner Portal that wants to know whose bug reports get rejected, and
+how often a fix fails its test, changes Rejected and adds a measure:
+
+- **Rejected**: into *Can't Reproduce* and *Duplicate*, credited to *Created by*, shown as a rate.
+  *Won't fix* and *Obsolete* stay out: they are product decisions, not a verdict on the report,
+  which is also why the default Rejected is credited to whoever moved it and has no rate.
+- **Test failed**: from *Fixed* or *Closed* into *Reopened*, credited to who moved it.
+
+**Reset to defaults** goes back to the categories. Once you save, the measures keep the statuses
+they name that day: a status added later counts only once a measure names it. Deleting a status
+takes it out of every measure; a measure left with no statuses, or whose every *From* status is
+deleted, counts nothing until you fix it, and is marked in settings and on the report. A person
+field that a measure credits cannot be deleted - change the measure, or archive the field.
+
+Whoever can manage the project's statuses can change its measures, and the change is recorded in
+the audit log. Everyone who can open the project sees the same report. A change applies to past
+periods too, because the report reads each issue's history when it runs.
+
+### Several projects
+
+Each issue is counted by its own project's measures. Measures with the same name share a column,
+and the ⓘ lists each project's rule where they differ. A report shows at most eight measures;
+when the projects picked define more, it says which to drop.
+
+### What Issue flow cannot see
+
+- **Counts come from each issue's history**, which keeps one entry for quick changes: a change
+  its author undid within five minutes is not there, and two status changes by the same person
+  within five minutes are one move - Fixed → Closed → Reopened reads Fixed → Reopened.
+- **A status renamed since** leaves its earlier changes under the old name, which the report no
+  longer recognises. They count under no measure, and a note under the table says how many and
+  names them. Moves into or out of a deleted status are the same, including the ones made when it
+  was deleted and its issues moved elsewhere, so whoever deleted it is not credited with them.
+- **Imported issues** count as opened by whoever ran the CSV import, on the day it ran.
+- **An issue created straight into a rejected status** was never moved there, so it is not in the
+  Rejected count, though it counts towards the rate.
+
 ## Colours
 
 Each chart uses up to eight colours, given to the eight largest groups in the field's own order,
@@ -179,13 +272,15 @@ says which; its settings are not changed, and it gets its own colour back in any
 two do not meet.
 
 A bar chart of people or work types is drawn in grey: the names say who, and colour is kept for
-what it means, such as a status or a project.
+what it means, such as a status or a project. Issue flow draws each measure in the colour chosen
+for it in the project's settings.
 
 ## Exporting
 
 Every report exports to CSV with the same numbers as the chart: durations read `1w 1d 1h 1m`
 with your organisation's working day and week, and totals close the file. Anyone who can see a
-report can export it.
+report can export it. Issue flow writes a column per measure, and `_of` and `_rate` columns for
+each rate.
 
 ## Asking an agent
 
@@ -198,6 +293,13 @@ report can export it.
 - *"How much of last week went on testing?"* - `time` with `period: Last week`,
   `group_by: work_type`.
 - *"What did Casey log on Tuesday?"* - `timesheet` with `user: Casey Kim` and that day.
+- *"What did each tester open and close today?"* - `issue-flow` with `projects: ACME`,
+  `period: Today`.
+- *"Which bugs did Casey get rejected this sprint?"* - `list_issue_flow_events` with
+  `measure: Rejected`, `credited: casey` and the sprint.
+
+`get_issue_flow_setup` reads a project's measures and `set_issue_flow_setup` changes them, or
+resets them with `reset: true`.
 
 The agent reads the same table and series the chart is drawn from, and when a report is empty it
 is told which filter to drop.

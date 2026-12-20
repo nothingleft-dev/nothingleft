@@ -327,6 +327,18 @@ export const REPORT_FAMILIES: ReportFamily[] = [
     link: { href: '/features/search-saved-views', label: 'Search and saved views' },
   },
   {
+    name: 'Flow',
+    question: 'What came in, what went out, and who moved it?',
+    reports: [
+      {
+        name: 'Issue flow',
+        detail:
+          'Per person, for today, a week, a sprint or any period: issues opened, closed, rejected and reopened. Each project can redefine the measures by its own statuses, and show a rate such as 5 of 18 filed bugs rejected.',
+      },
+    ],
+    link: { href: `${REPORTS_MANUAL_PATH}#issue-flow`, label: 'Issue flow in the manual' },
+  },
+  {
     name: 'Time',
     question: 'Where did the hours go?',
     reports: [
@@ -370,6 +382,14 @@ export const PROJECT_REPORTS_FAQ: FaqEntry[] = [
     answer: [
       `An issue assigned to two people, or carrying two tags, counts once under each. The report states both numbers, as in "${ASSIGNEE_TOTALS.issues} issues; ${ASSIGNEE_TOTALS.multi} has more than one assignee, so the bars add up to ${ASSIGNEE_TOTALS.counted}", and the CSV’s total row counts each issue once.`,
     ],
+  },
+  {
+    question: 'Can a report show what each tester opened, closed and rejected?',
+    answer: [
+      'Yes. Issue flow counts, per person and for today, a week, a sprint or any period, the issues opened, closed, rejected and reopened. Out of the box it follows the status categories; a project can redefine each measure by its own statuses, choose who it is credited to, and show a rate, such as 5 of 18 bugs filed this sprint since rejected.',
+      'It reads each issue’s history, so it covers the past as well as today, and every count opens the issues behind it.',
+    ],
+    link: { href: `${REPORTS_MANUAL_PATH}#issue-flow`, label: 'Issue flow in the manual' },
   },
   {
     question: 'Can an agent run the same reports?',

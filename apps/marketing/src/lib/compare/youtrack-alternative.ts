@@ -146,7 +146,7 @@ export const YOUTRACK_COMPARISON: Comparison = {
       capability: 'Reports',
       ours: {
         support: 'yes',
-        note: 'Nine reports over issues and logged time, each exportable as CSV and readable by an agent with the same numbers.',
+        note: 'Ten reports over issues and logged time, each exportable as CSV and readable by an agent with the same numbers.',
         source: nl('Reports manual', DOCS.reports),
       },
       theirs: {

@@ -93,6 +93,9 @@ the organisation.
   ([Custom fields](./custom-fields.md)).
 - Turning time tracking on or off, and choosing which field holds the estimate or the time
   spent, are project settings.
+- **Changing what the Issue flow report counts** in a project, or resetting it to the defaults,
+  is part of managing its statuses. Everyone who can read the project sees its measures
+  ([Reports](./reports.md#setting-up-issue-flow)).
 - An archived project is read-only. Its issues can still be read, starred, watched and voted
   on ([Issues](./issues.md#archived-projects)).
 

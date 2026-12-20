@@ -169,7 +169,7 @@ export const JIRA_COMPARISON: Comparison = {
       capability: 'Reports',
       ours: {
         support: 'yes',
-        note: 'Nine reports, including burndown, time, Gantt and timesheet, each with a table under the chart and CSV export. No velocity or cumulative flow chart.',
+        note: 'Ten reports, including burndown, time, Gantt and timesheet, each with a table under the chart and CSV export. No velocity or cumulative flow chart.',
         source: doc('Reports manual', PATHS.reports),
       },
       theirs: {

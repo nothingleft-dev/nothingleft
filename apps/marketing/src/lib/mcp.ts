@@ -126,7 +126,7 @@ export const TOOL_AREAS = [
   { area: 'Saved views', detail: 'Create and share the queries your team keeps returning to.' },
   { area: 'Sprints, backlog and boards', detail: 'Plan, start and finish sprints; order the backlog; shape boards.' },
   { area: 'Knowledge base', detail: 'Write, search, publish and restore project articles.' },
-  { area: 'Reports', detail: 'Any of the nine reports, with the table and series behind the chart.' },
+  { area: 'Reports', detail: 'Any of the ten reports, with the table and series behind the chart.' },
   {
     area: 'GitHub and GitLab',
     detail: 'Repositories, linked pull requests with review and CI, and the delivery log.',

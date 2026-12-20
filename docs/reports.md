@@ -1,6 +1,6 @@
 # Reports
 
-Nine reports. Each is available as a chart in the UI **and** through the MCP
+Ten reports. Each is available as a chart in the UI **and** through the MCP
 tool `run_report(name, params)`, which returns a markdown table plus the
 underlying series — so an agent works from exactly the numbers the chart is
 drawn from.
@@ -12,7 +12,7 @@ Every report is scoped by a [search query](./search-query-language.md), which
 means any filter expressible in the search bar is expressible as a report
 scope. Saved views can be used as report scopes directly.
 
-## The nine
+## The ten
 
 ### 1. Issues per assignee
 
@@ -107,6 +107,22 @@ Per-day grid of logged time.
   day) is what keeps this a simple grid rather than a range-overlap
   calculation.
 
+### 10. Issue flow
+
+Per person and period, how many issues hit each of the project's **measures** — Opened, Closed,
+Rejected and Reopened unless the project defines its own — the count a QA lead otherwise
+collects by hand each day.
+
+- **Charts:** a stat row per measure, grouped bars over time (day, week or month), a sortable
+  table of people
+- **Params:** the scope (`q`, `view`, `projects`), the period (`period`, `from` + `to`, or
+  `sprint`), `interval`, `users`
+- **Source:** issue creation and the status changes in each issue's history, read when the
+  report runs — no table of its own.
+- **Notes:** each measure states its rule, so a reader can always find out what a figure
+  counts. A project redefines its measures by its own statuses on its *Issue flow* settings tab.
+  See [As built: Issue flow](#as-built-issue-flow-20-dec-2026).
+
 ## Implementation notes
 
 - **Charting:** Recharts, using the shared colour palette so tag colours,
@@ -150,7 +166,7 @@ One route per report, each with its CSV twin, all `GET` and all *View reports* /
 | Timesheet | `/v1/reports/timesheet` | `users`, the period |
 | Timesheet drill-down | `/v1/reports/timesheet/work-items` | `user`, the period, `limit`, `offset` |
 
-`…/export.csv` exists for each of the nine. Shapes are the DTOs in
+`…/export.csv` exists for each of the nine (and for Issue flow, below). Shapes are the DTOs in
 `packages/types/src/reports.ts` and `docs/openapi.yaml`.
 
 - **Scope** is `q` (the search query language, `#{views}` included), `view` (a saved view by
@@ -295,6 +311,7 @@ organisation's calendar, and a closing `Total` row where the report has totals:
 | Time | `group, value, spent, spent_minutes, estimate, estimate_minutes, difference, difference_minutes, share` |
 | Gantt | `key, title, group, start_date, due_date, status, assignees, depends_on, scheduled` (missing dates follow, `scheduled` false) |
 | Timesheet | `user, username, <each date>, total, total_minutes` |
+| Issue flow | `user, username, <each measure name in snake_case>, <rated measure>_of, <rated measure>_rate` |
 
 A number keeps its sign; formula-leading text is quoted, as in every CSV.
 
@@ -323,7 +340,7 @@ Proposed to the owner before building; the visual choices were picked from rende
 
 ### Where they live
 
-- `/reports` lists the nine as rows in three groups — *Issues*, *Sprints and schedule*, *Time* —
+- `/reports` lists the reports as rows in three groups — *Issues*, *Sprints and schedule*, *Time* —
   each with its one-line description. `/projects/PROJ/reports` is the same list scoped to the
   project (without *Issues per project*): its links carry `?projects=PROJ`, or `?project=PROJ`
   for Burndown and Gantt, and the Burndown row names the active sprint and its days left. A
@@ -433,3 +450,166 @@ always a text token. Bars are at most 20 px with a 4 px rounded end; tooltips le
   non-working days tinted, blank zero cells (a sheet of `--` is noise), totals both ways; a
   month opens scrolled to today. A cell,
   or a person's total, opens a popover with its time entries, 50 at a time.
+
+## As built: Issue flow (20 Dec 2026)
+
+Agreed with the owner on 19 Dec 2026. The tenth report: per person and period, how many issues hit
+each **measure**. The common names for this are *created vs resolved* and *defect inflow and
+outflow*. It reads the existing history at query time (no transitions table and no nightly
+snapshot), so it works on all past history and a setup change applies to past periods too.
+
+### Measures
+
+A project has one to eight ordered measures (`issue_flow_measures`, [data-model.md](./data-model.md)).
+Each has a `name` (unique in the project ignoring case, at most 40 characters), a `color` (a palette
+hue name) and:
+
+- `event`: `created` (the issue is created) or `status` (the issue moves into a status);
+- `into`: for a status measure, one or more of the project's statuses;
+- `from`: optional; the move counts only when the old status is one of these;
+- `credit`: `actor` (who moved it), `created_by`, `assignee`, or a `user` / `multi_user` custom
+  field of the project by slug. `actor` on a created measure is the creator;
+- `show_rate`: for a status measure, also show a rate (below). Refused when the project has no
+  created measure.
+
+At most one measure counts created issues; it is the base of every rate. **A move between two
+statuses that are both in a measure's `into` counts nothing**: Fixed → Closed when both are in
+Closed's `into` is not a new close. A created measure counts issues; a status measure counts
+moves, so an issue closed, reopened and closed again in the period is two closes. Each measure
+also reports how many distinct issues are behind it.
+
+**The defaults.** A project with no saved measures uses these, resolved from its statuses'
+categories when the report runs, so a new Done status counts as Closed with no setup:
+
+| Measure | Colour | Rule | Credit |
+|---|---|---|---|
+| Opened | `blue` | created | `created_by` |
+| Closed | `green` | into any Done status | `actor` |
+| Rejected | `gray` | into any Cancelled status | `actor` |
+| Reopened | `orange` | from any Done or Cancelled status into any Backlog, Unstarted or Started status | `actor` |
+
+No default shows a rate. Rejected stays neutral (owner, 19 Dec 2026): the built-in Cancelled
+statuses include Won't fix and Obsolete, which say nothing about the quality of a report, so
+crediting them to the creator with a rate would blame testers for product decisions. A project
+that wants *whose reports get rejected* points Rejected at its own statuses, credits it to the
+creator and turns the rate on. Saving the defaults explicitly keeps the status lists as they are
+that day; resetting deletes the project's rows and the measures follow the categories again.
+
+**Setup changes.** Saving replaces the project's whole list in one transaction. A deleted status
+drops out of every measure; a status measure left with no `into` counts nothing, and settings and
+the report flag it. A measure whose last `from` status is deleted loses its `into` too, so it
+counts nothing rather than widening to a move from any status. Deleting a custom field a measure
+credits is refused (`409 custom_field.used_by_issue_flow`, naming the measure); archiving it is
+allowed and it keeps crediting. Saving and resetting are *Manage statuses, priorities, types,
+work types* ([permissions.md](./permissions.md)) and land in the audit log as a schema change.
+
+### Counting
+
+- **Opened events** are the issue's `created_at` and `created_by`. **Status events** are
+  `issue_activity` rows with `kind = 'field_changed'` and `field = 'status'`: the row's time is the
+  event's time and its actor is the actor. A row with no actor (an automation, a git closing word)
+  is credited to the **System** row.
+- **Matching is by status name**, ignoring case, against the current statuses of the issue's
+  current project. A status row in the period whose new **or** old name matches no current status
+  is **unrecognised**: never counted, reported as `unrecognised.count` with up to ten names. It
+  covers past renames, and it means that deleting a status and moving its issues, which writes
+  one row per issue in the admin's name, does not credit the admin with hundreds of closes.
+  Unrecognised rows ignore the people filter.
+- **The history's own rules apply.** A change its author made again within five minutes updates
+  the same entry, so Fixed → Closed → Reopen inside five minutes is one move, Fixed → Reopen; a
+  change undone within five minutes is not in the history at all.
+- **Caveats, documented rather than modelled.** A CSV import counts as Opened by whoever ran it,
+  on the day it ran. An issue created straight into a rejected status writes no move, so it is in
+  the rate's numerator (its current status) but not in the Rejected count.
+- **Scope** (`q`, `view`, `projects`) picks issues by their current state, as every other report
+  does; deleted issues are out.
+- **Period**: `period` (the date words), `from` + `to`, or `sprint` — `PROJ/<name>`, or a name
+  when one project is in scope. A sprint runs from its start date (else when it was started) to
+  its completion, to today while active, or to its end date while planned. At most 366 days;
+  This week by default. Days are the caller's timezone; weeks start on the organisation's day.
+  A sprint together with a period is `400 report.issue_flow.sprint_and_period`; a sprint with no
+  start is `400 report.issue_flow.sprint_not_started`. A bare name with several projects in
+  scope, or a key not in scope, is `400 report.issue_flow.unknown_sprint` with `PROJ/<name>`
+  choices in `valid_values`; a name the project lacks is `400 report.unknown_sprint`.
+- **Interval** for the trend: `day`, `week` or `month`; by default `day` up to 31 days, `week`
+  up to 183, else `month`. Buckets are calendar ranges clipped to the period.
+- **Credit** resolves per event: `actor` is the row's actor, `created_by` the issue's creator,
+  `assignee` and a person field the issue's **current** value, once per person for several
+  (`multi_valued` on the measure; its total is distinct events, not the column's sum). An empty
+  value is the **No-value** row, *Unassigned* or *No <field>*; when measures credit different
+  fields, the row is labelled with each (*Unassigned, No QA*).
+- **Rate**: for a `show_rate` measure, per person, `of` is the issues the created measure
+  credits to them in the period and `count` how many of those are in the measure's `into`
+  statuses now; `share` is a whole percent, 0 when `of` is 0. Shown as *5 of 18 · 28%*, never
+  highlighted. It answers *what share of someone's issues were rejected*, which the Rejected
+  count (rejections during the period, older issues included) cannot.
+- **Rows**: people by name, then System, then No value; at most 500 (`truncated`). With
+  `users` (usernames, `me`) exactly those people are listed, a named person with nothing
+  recorded as a row of zeros, and System and No value are left out; the totals then cover only
+  them. The totals and the trend count distinct events, not the column sums.
+- **Empty**: `no_flow` when every measure's total is 0, with the period, the scope and the
+  people as filters to widen.
+
+### Several projects
+
+Each issue is counted by **its own project's** measures. Measures merge across projects by name,
+ignoring case: name, order and colour come from the first project by key that has the name, and
+the others' names follow in their own order. A merged measure whose rule differs between
+projects carries every project's rule in `rules[]`, and the report's ⓘ lists them. More than
+eight merged names is `400 report.issue_flow.too_many_measures`, naming the projects to narrow
+to. A merged measure shows a rate when any project turns it on, over the issues of every project
+that has both a created measure and that measure.
+
+### Routes
+
+| Route | Capability | Parameters |
+|---|---|---|
+| `GET /v1/reports/issue-flow` | *View reports* | the scope, the period or `sprint`, `interval`, `users` |
+| `GET /v1/reports/issue-flow/export.csv` | *Export report to CSV* | the same |
+| `GET /v1/reports/issue-flow/events` | *View reports* | the same, plus `measure` (its name), `credited` (a username, `me`, `system` or `none`), `bucket` (a bucket's start date), `limit` (50, at most 100), `offset` |
+| `GET /v1/projects/{key}/issue-flow` | *Read project* | the project's setup, `is_default`, `can_edit`, its statuses and person fields |
+| `PUT /v1/projects/{key}/issue-flow` | *Manage statuses, priorities, types, work types* | the whole list; statuses by name, credit as `actor` / `created_by` / `assignee` / `field` with a slug |
+| `DELETE /v1/projects/{key}/issue-flow` | the same | back to the defaults |
+
+**The drill-down** (`…/events`) lists the events behind one cell, newest first, each once: the
+issue, the measure, when, from and to which status, the actor, and who was credited (null for
+System, No value, or an event credited to several people). An unknown measure is
+`400 report.issue_flow.unknown_measure` with the measure names in `valid_values`.
+
+### CSV
+
+`user, username, <each measure name in snake_case>, <rated measure>_of, <rated measure>_rate`,
+one row per table row, then a closing `Total` row.
+
+### MCP
+
+`run_report` with `report: issue-flow` takes `query`, `view`, `projects`, `period`, `from`, `to`,
+`sprint`, `interval` and `users`. It answers with the scope line, one line per measure stating its
+rule and credit, the table with rates as *5 of 18 · 28%*, the System and No-value rows and the
+unrecognised line. `get_issue_flow_setup` and `set_issue_flow_setup` (`measures`, or
+`reset: true`) read and change a project's setup; `list_issue_flow_events` is the drill-down, for
+*which bugs did Casey get rejected?*
+
+### Web
+
+- `/reports/issue-flow`, listed under *Issues*, and in a project's reports with
+  `?projects=KEY`. The scope row adds **People** and a period of Today · This week · Sprint
+  (one project only) · This month · Custom range.
+- A sentence says what each measure credits; a stat row has one figure per measure (*on N
+  issues* when moves outnumber issues) and one per rate; the trend is grouped bars by Day, Week or
+  Month, left out for a single-bucket period.
+- The table sorts by any heading, the first measure highest first by default; System, No value
+  and Total stay last. Each measure heading's ⓘ states its rule (every project's, when they
+  differ) and whether it counts moves. A count opens its events, 50 at a time.
+- Notes under the table say what the rate means, what System is, which status names were
+  unrecognised, and the five-minute rule.
+- Project settings gain an **Issue flow** tab, after *Fields*: the measures in order (drag to
+  reorder), one editor at a time (name, colour, *Counts when an issue* is created or moves into a
+  status, Into and From with whole-category shortcuts, *Credited to*, *Also show as a rate*), *Add
+  measure* up to eight, and *Reset to defaults*. Read-only for anyone who cannot manage the
+  project's statuses.
+
+### Analytics
+
+`report_viewed` and `report_exported` with `report: issue-flow`, and `issue_flow_setup_saved`
+(`via`, `measure_count`, `reset`) ([analytics.md](./analytics.md)).
