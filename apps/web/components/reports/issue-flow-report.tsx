@@ -258,7 +258,7 @@ function FlowSummary({
       {when}
       {who}. Each column credits its own person, set in the project’s settings: {credits.join('; ')}.
       {named > 0 ? ' Someone picked with nothing recorded still gets a row.' : ''}
-      {data.buckets.length === 1 ? ` A single ${data.interval} has no trend, so the chart is left out.` : ''}
+      {range && range.from === range.to ? ' A single day has no trend, so the chart is left out.' : ''}
     </p>
   );
 }
@@ -330,7 +330,9 @@ function IssueFlowBody({
           <StatRow key={i} stats={row} />
         ))}
       </div>
-      {data.buckets.length > 1 ? <TrendChart data={data} scope={scope} stale={stale} onInterval={onInterval} /> : null}
+      {data.scope.period && data.scope.period.from !== data.scope.period.to ? (
+        <TrendChart data={data} scope={scope} stale={stale} onInterval={onInterval} />
+      ) : null}
       <FlowTable data={data} scope={scope} stale={stale} />
       <FlowNotes data={data} />
     </div>
@@ -349,6 +351,7 @@ function TrendChart({
   onInterval: (interval: string) => void;
 }) {
   const wrapper = useRef<HTMLDivElement>(null);
+  const single = data.buckets.length === 1;
   const [drill, setDrill] = useState<(Drill & { x: number; y: number }) | null>(null);
   const rows = data.buckets.map((b, i) => ({
     key: b.from,
@@ -379,93 +382,102 @@ function TrendChart({
     <section aria-label="Trend" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-sm font-semibold">Trend</h2>
-        <ChartLegend items={data.measures.map(m => ({ key: m.name, label: m.name, paint: paintOf(m.color) }))} />
+        {single ? null : (
+          <ChartLegend items={data.measures.map(m => ({ key: m.name, label: m.name, paint: paintOf(m.color) }))} />
+        )}
         <div className="ml-auto">
           <ToggleGroup label="Interval" value={data.interval} options={INTERVALS} onChange={onInterval} />
         </div>
       </div>
-      <div ref={wrapper} className="relative">
-        <BarChart
-          data={rows}
-          responsive
-          style={{ width: '100%', height: 260 }}
-          margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
-          barCategoryGap="18%"
-          barGap={2}
-          accessibilityLayer
-        >
-          <HatchDefs />
-          <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-          <XAxis
-            dataKey="label"
-            tick={AXIS_TICK}
-            axisLine={{ stroke: 'var(--border)' }}
-            tickLine={false}
-            interval="preserveStartEnd"
-            minTickGap={12}
-          />
-          <YAxis
-            tick={AXIS_TICK}
-            axisLine={false}
-            tickLine={false}
-            width={36}
-            ticks={ticks}
-            domain={[0, ticks.at(-1)!]}
-            allowDecimals={false}
-          />
-          <Tooltip
-            cursor={{ fill: 'var(--bg-hover)' }}
-            isAnimationActive={false}
-            {...(drill ? { active: false } : {})}
-            content={({ active, payload }) => {
-              const row = active ? (payload?.[0]?.payload as (typeof rows)[number] | undefined) : undefined;
-              if (!row) return null;
+      {single ? (
+        <p className="border-y py-3 text-xs text-text-secondary">
+          At this scale the period is a single {data.interval}, so there is no trend to draw. Pick{' '}
+          {data.interval === 'month' ? 'Week or Day' : 'Day'} for one.
+        </p>
+      ) : (
+        <div ref={wrapper} className="relative">
+          <BarChart
+            data={rows}
+            responsive
+            style={{ width: '100%', height: 260 }}
+            margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
+            barCategoryGap="18%"
+            barGap={2}
+            accessibilityLayer
+          >
+            <HatchDefs />
+            <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+            <XAxis
+              dataKey="label"
+              tick={AXIS_TICK}
+              axisLine={{ stroke: 'var(--border)' }}
+              tickLine={false}
+              interval="preserveStartEnd"
+              minTickGap={12}
+            />
+            <YAxis
+              tick={AXIS_TICK}
+              axisLine={false}
+              tickLine={false}
+              width={36}
+              ticks={ticks}
+              domain={[0, ticks.at(-1)!]}
+              allowDecimals={false}
+            />
+            <Tooltip
+              cursor={{ fill: 'var(--bg-hover)' }}
+              isAnimationActive={false}
+              {...(drill ? { active: false } : {})}
+              content={({ active, payload }) => {
+                const row = active ? (payload?.[0]?.payload as (typeof rows)[number] | undefined) : undefined;
+                if (!row) return null;
+                return (
+                  <ChartTooltipBody
+                    title={bucketTitle(row.bucket)}
+                    rows={data.measures.map((m, j) => ({
+                      key: m.name,
+                      paint: paintOf(m.color),
+                      value: formatCount(Number((row as Record<string, unknown>)[`m${j}`] ?? 0)),
+                      label: m.name,
+                    }))}
+                    note="Click a bar for its issues."
+                  />
+                );
+              }}
+            />
+            {data.measures.map((m, j) => {
+              const paint = paintOf(m.color);
               return (
-                <ChartTooltipBody
-                  title={bucketTitle(row.bucket)}
-                  rows={data.measures.map((m, j) => ({
-                    key: m.name,
-                    paint: paintOf(m.color),
-                    value: formatCount(Number((row as Record<string, unknown>)[`m${j}`] ?? 0)),
-                    label: m.name,
-                  }))}
-                  note="Click a bar for its issues."
+                <Bar
+                  key={m.name}
+                  dataKey={`m${j}`}
+                  name={m.name}
+                  fill={svgFill(paint)}
+                  stroke={paint.hatched ? 'var(--palette-gray-solid)' : undefined}
+                  strokeWidth={paint.hatched ? 1 : 0}
+                  maxBarSize={20}
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                  cursor={stale ? 'default' : 'pointer'}
+                  onClick={(_entry, index, event) => open(j, index, event as MouseEvent)}
                 />
               );
-            }}
-          />
-          {data.measures.map((m, j) => {
-            const paint = paintOf(m.color);
-            return (
-              <Bar
-                key={m.name}
-                dataKey={`m${j}`}
-                name={m.name}
-                fill={svgFill(paint)}
-                stroke={paint.hatched ? 'var(--palette-gray-solid)' : undefined}
-                strokeWidth={paint.hatched ? 1 : 0}
-                maxBarSize={20}
-                radius={[4, 4, 0, 0]}
-                isAnimationActive={false}
-                cursor={stale ? 'default' : 'pointer'}
-                onClick={(_entry, index, event) => open(j, index, event as MouseEvent)}
+            })}
+          </BarChart>
+          <Popover open={drill !== null} onOpenChange={next => !next && setDrill(null)}>
+            <PopoverAnchor asChild>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute size-px"
+                style={{ left: drill?.x ?? 0, top: drill?.y ?? 0 }}
               />
-            );
-          })}
-        </BarChart>
-        <Popover open={drill !== null} onOpenChange={next => !next && setDrill(null)}>
-          <PopoverAnchor asChild>
-            <span
-              aria-hidden
-              className="pointer-events-none absolute size-px"
-              style={{ left: drill?.x ?? 0, top: drill?.y ?? 0 }}
-            />
-          </PopoverAnchor>
-          <PopoverContent align="center" collisionPadding={16} className="w-[480px] max-w-[calc(100vw-32px)] p-0">
-            {drill ? <FlowEvents drill={drill} scope={scope} /> : null}
-          </PopoverContent>
-        </Popover>
-      </div>
+            </PopoverAnchor>
+            <PopoverContent align="center" collisionPadding={16} className="w-[480px] max-w-[calc(100vw-32px)] p-0">
+              {drill ? <FlowEvents drill={drill} scope={scope} /> : null}
+            </PopoverContent>
+          </Popover>
+        </div>
+      )}
     </section>
   );
 }
