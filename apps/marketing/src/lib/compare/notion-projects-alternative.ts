@@ -168,7 +168,7 @@ export const NOTION_COMPARISON: Comparison = {
       capability: 'Reports scoped by a query',
       ours: {
         support: 'yes',
-        note: 'Nine reports, each scoped by a search query, a saved view or projects. Every bar opens the issues it counts, and each report exports to CSV.',
+        note: 'Ten reports, each scoped by a search query, a saved view or projects. Every bar opens the issues it counts, and each report exports to CSV.',
         source: docsSource('Reports manual', '/docs/reports'),
       },
       theirs: {

@@ -206,7 +206,7 @@ apps/web/
 │   │                         ownership-transfers.ts (deletion and transfer) · organization-storage.ts (the storage
 │   │                         tab and bring-your-own bucket) · imports.ts · exports.ts (exportDownloadHref) ·
 │   │                         one file per resource
-│   ├── reports/              registry (the nine: title, description, section) · url (parameters, defaults, the
+│   ├── reports/              registry (the ten: title, description, section) · url (parameters, defaults, the
 │   │                         burndown's PROJ/<sprint>) · colors (markPaint: series, label, category, Other)
 │   ├── articles/             tree (subtree, canDrop, dropBody, applyDrop, visibleRows) · starters (the four templates)
 │   ├── notifications/        kinds (kind names and phrases, the inbox's kind filters, area labels, email options)
@@ -955,7 +955,7 @@ ui-conventions.md § Knowledge base. How the pieces fit:
 Built in Phase 5; the product rules are [reports.md](./reports.md) § As built (web half), the visual ones
 ui-conventions.md § Reports. How the pieces fit:
 
-- **One frame, nine bodies.** Each report component reads `useReportState(name)` and `useReport(name, query)`
+- **One frame, ten bodies.** Each report component reads `useReportState(name)` and `useReport(name, query)`
   and hands both to `ReportFrame`, with its own pickers, display toggles, skeleton shape, a summary sentence and a
   render function for the loaded figures. The frame owns the header and CSV, the query bar, View and Projects,
   and every state: the query bar's own 400, the alert with `valid_values` chips for any other parameter, the

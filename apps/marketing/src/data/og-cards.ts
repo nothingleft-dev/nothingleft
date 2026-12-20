@@ -299,7 +299,7 @@ export const OG_CARDS: Record<string, OgCard> & { '/': OgCard } = {
   '/docs/tags': doc('Tags', 'One vocabulary for every project, shared by issues and pages.'),
   '/docs/search': doc('Searching for issues', 'One search language for the bar, saved views and boards.'),
   '/docs/agile': doc('Sprints, backlog and boards', 'Plan in sprints, order the backlog, follow it on a board.'),
-  '/docs/reports': doc('Reports', 'Nine reports that lead back to the work behind them.'),
+  '/docs/reports': doc('Reports', 'Ten reports that lead back to the work behind them.'),
   '/docs/knowledge-base': doc('Knowledge base', 'Runbooks, decisions and notes beside the issues they explain.'),
   '/docs/git': doc('GitHub and GitLab', 'Branches, commits and pull requests on the issue they mention.'),
   '/docs/automations': doc('Automations', 'Let a merge or a closed pull request move the status for you.'),

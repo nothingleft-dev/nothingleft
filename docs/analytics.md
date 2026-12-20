@@ -216,7 +216,7 @@ query.
 
 ### Reports
 
-`report_viewed` (which of the nine reports, `via` with `mcp`, whether it was empty, whether
+`report_viewed` (which of the ten reports, `via` with `mcp`, whether it was empty, whether
 it came from the cache, how many groups it had and how many projects it covered) at most
 once per user per report per UTC day, and `report_exported` (the report and `via`) on every
 CSV. Never a query, a group label, a name or a figure.

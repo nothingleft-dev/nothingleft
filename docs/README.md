@@ -23,7 +23,7 @@ everything a human can, through the same API.
 | [knowledge-base.md](./knowledge-base.md) | Private per-project documentation |
 | [search-query-language.md](./search-query-language.md) | The query grammar shared by UI, saved views, reports and MCP |
 | [mcp.md](./mcp.md) | MCP server design, tool surface, resources, prompts |
-| [reports.md](./reports.md) | The nine reports and their parameters |
+| [reports.md](./reports.md) | The ten reports and their parameters, Issue flow's measures included |
 | [notifications.md](./notifications.md) | Event catalogue, recipients, the inbox, fan-out, digests, email policy and unsubscribe; webhooks (v2) |
 | [emails.md](./emails.md) | Every email the system sends: catalogue key, subject, tokens and purpose — the list the templates are written from |
 | [onboarding.md](./onboarding.md) | The three entry paths and the first empty state |
@@ -47,7 +47,7 @@ names only — never real ones.
 | [manual/mcp-tools.md](./manual/mcp-tools.md) | **Generated** — every MCP tool with its arguments, the resources and the prompts (`bun run --cwd packages/mcp docs:tools`) |
 | [manual/custom-fields.md](./manual/custom-fields.md) | Custom fields: the thirteen types, options, issue-type scoping, required fields and defaults, searching and sorting by slug, archive and delete, the Estimation and Spent time fields, work item attributes |
 | [manual/knowledge-base.md](./manual/knowledge-base.md) | The knowledge base: the article tree, addresses, drafts and publishing, deleting with or without the articles beneath, tags shared with issues, searching, *Referenced by*, comments and files |
-| [manual/reports.md](./manual/reports.md) | The nine reports: scoping by query, saved view and projects, what each counts, drill-down to the issue list, empty results, colours, CSV export and asking an agent |
+| [manual/reports.md](./manual/reports.md) | The ten reports: scoping by query, saved view and projects, what each counts, drill-down to the issue list, setting up Issue flow's measures, empty results, colours, CSV export and asking an agent |
 | [manual/agile.md](./manual/agile.md) | Sprints (planning, starting, finishing and what happens to unfinished work), the backlog's order, story points, boards with columns, WIP limits and swimlanes |
 | [manual/notifications.md](./manual/notifications.md) | The inbox, what each kind tells you and when, the ten-minute wait, email per kind (instant, daily or weekly digest), unsubscribing, asking an agent |
 | [manual/git.md](./manual/git.md) | Development: connecting GitHub and GitLab, linking repositories, referencing issues and closing words, the Development panel and badge, linking by hand, git identities, notifications, when nothing shows up |

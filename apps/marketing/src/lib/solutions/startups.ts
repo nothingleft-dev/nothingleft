@@ -186,7 +186,7 @@ export const GROWTH_STEPS: GrowthStep[] = [
   {
     when: 'When someone asks how it is going',
     title: 'Reports',
-    body: 'Nine reports read the same issues and time, from burndown and issue age to the timesheet. Click any bar, slice or cell to open the issues it counts.',
+    body: 'Ten reports read the same issues and time, from burndown and issue age to the timesheet. Click any bar, slice or cell to open the issues it counts.',
     href: '/features/project-reports',
     label: 'Reports',
   },

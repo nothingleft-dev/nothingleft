@@ -148,6 +148,8 @@ more columns than fit, the list scrolls sideways.
   every value, and you can still search by it. Unarchive it to bring it back.
 - **Deleting a field** asks for confirmation, naming how many issues hold a value, and
   **permanently removes every value it holds**. The entries it left in issue histories stay.
+  A person field that an [Issue flow](./reports.md#setting-up-issue-flow) measure credits cannot
+  be deleted: change the measure first, or archive the field, which keeps crediting.
 
 Adding, changing and deleting fields and options is recorded in the organisation's audit
 log.
