@@ -134,7 +134,7 @@ request_id `01937f2a-…`
 
 - **Definitions cost context, so they are kept small (8c, 8 Nov 2026).** About 25k tokens
   for all 123 tools (from ~45k), enforced by a test in `apps/api/test/mcp.routes.test.ts`:
-  105,000 characters in total and 3,200 per tool. With every description removed the tools
+  108,000 characters in total and 3,200 per tool. With every description removed the tools
   would still cost ~15k tokens, so a smaller total means fewer tools, not fewer words.
   - Help shared by every tool (`org`, people, dates, durations, `limit`/`offset`,
     `client_ref`) is in the server **instructions** (`mcp.conventions`), sent once per
