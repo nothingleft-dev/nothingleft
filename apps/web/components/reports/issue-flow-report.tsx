@@ -257,6 +257,8 @@ function FlowSummary({
       Issues {scopeText(data.scope, Boolean(picked))}
       {when}
       {who}. Each column credits its own person, set in the project’s settings: {credits.join('; ')}.
+      {named > 0 ? ' Someone picked with nothing recorded still gets a row.' : ''}
+      {data.buckets.length === 1 ? ` A single ${data.interval} has no trend, so the chart is left out.` : ''}
     </p>
   );
 }
@@ -492,7 +494,9 @@ function sortRows(rows: readonly Row[], sort: Sort): Row[] {
     const x = sortValue(a, sort.key);
     const y = sortValue(b, sort.key);
     // A person with no rate has nothing to rank, so sits last whichever way the column runs.
-    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    if (x === null || y === null) {
+      return x === y ? a.label.localeCompare(b.label) : x === null ? 1 : -1;
+    }
     const order = typeof x === 'string' ? x.localeCompare(String(y)) : x - Number(y);
     return (sort.dir === 'asc' ? order : -order) || a.label.localeCompare(b.label);
   });
@@ -610,7 +614,7 @@ function FlowTable({ data, scope, stale }: { data: IssueFlow; scope: ReportQuery
         </thead>
         <tbody>
           {rows.map(row => {
-            const credited = row.kind === 'person' ? row.member!.username : row.kind;
+            const credited = row.kind === 'person' ? (row.member?.username ?? row.label) : row.kind;
             const idle = row.counts.every(c => c === 0);
             return (
               <tr key={`${row.kind}-${credited}`} className="border-b border-border-subtle">
@@ -920,12 +924,13 @@ function FlowNotes({ data }: { data: IssueFlow }) {
     ) : null,
     count > 0 ? (
       <>
-        {plural(count, 'status change')} went to{' '}
+        {plural(count, 'status change')} {count === 1 ? 'involves' : 'involve'}{' '}
         {statuses.length > 0 ? <b className="font-medium text-text">{listed(statuses)}</b> : 'statuses'},{' '}
         {statuses.length === 1 ? 'a status these projects no longer have' : 'statuses these projects no longer have'},
         so {count === 1 ? 'it is' : 'they are'} counted under no measure.
       </>
     ) : null,
+    'Click a heading to sort; the ⓘ beside a measure says exactly what it counts.',
     'Counts come from each issue’s history. A change its author undid within 5 minutes is not in the history, so it is not counted.',
     opened
       ? `An imported issue counts as ${opened.name} by whoever ran the import, on the day it ran.${
