@@ -32,7 +32,7 @@ export const REPORT_DEFAULTS: Record<ReportName, Readonly<Record<string, string>
   'issue-flow': {},
 };
 
-/** `/timesheets` means the viewer until someone else is chosen; `*` is everyone. */
+/** `/timesheets` means the viewer until someone else is chosen; `*` is everyone, as no `users` is on Issue flow. */
 export const EVERYONE = '*';
 
 export type ReportChanges = Record<string, string | null>;
@@ -58,9 +58,9 @@ export function reportQuery(name: ReportName, params: URLSearchParams, me: strin
       out.sprint = out.sprint.slice(slash + 1);
     }
   }
-  if (name === 'timesheet') {
+  if (name === 'timesheet' || name === 'issue-flow') {
     if (out.users === EVERYONE) delete out.users;
-    else if (!out.users && me) out.users = me;
+    else if (name === 'timesheet' && !out.users && me) out.users = me;
   }
   return Object.fromEntries(Object.entries(out).toSorted(([a], [b]) => a.localeCompare(b)));
 }

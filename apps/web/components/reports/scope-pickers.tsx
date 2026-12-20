@@ -1,10 +1,13 @@
 'use client';
 
-import { Layers } from 'lucide-react';
+import { Layers, Users } from 'lucide-react';
 import { ProjectMark } from '@components/projects/project-mark';
+import { MemberAvatar } from '@components/issues/member-avatar';
 import { ReportMultiPicker, ReportPicker } from '@components/reports/report-picker';
+import { useMembers } from '@hooks/use-members';
 import { useProjects } from '@hooks/use-projects';
 import { useSavedViews } from '@hooks/use-saved-views';
+import { useSession } from '@hooks/use-session';
 
 const splitList = (value: string) => (value ? value.split(',').filter(Boolean) : []);
 
@@ -80,6 +83,54 @@ export function ViewPicker({
       loading={views.isPending}
       searchable={options.length > 8}
       onChange={v => onChange(v || null)}
+    />
+  );
+}
+
+const PickerAvatar = ({ name, avatarUrl }: { name: string; avatarUrl: string | null }) => (
+  <MemberAvatar member={{ name, avatar_url: avatarUrl }} className="size-5 flex-none" />
+);
+
+/** Usernames, `me` among them; none chosen is everyone. Each report says what its address means by none. */
+export function PeoplePicker({
+  values,
+  onChange,
+}: {
+  values: readonly string[];
+  onChange: (values: string[]) => void;
+}) {
+  const session = useSession();
+  const slug = session.status === 'signed-in' ? session.user.current_organization_slug : null;
+  const members = useMembers(slug, { limit: 200 });
+  const me = session.status === 'signed-in' ? session.user : null;
+  const options = [
+    {
+      value: 'me',
+      label: 'Me',
+      ...(me ? { mark: <PickerAvatar name={me.name} avatarUrl={me.avatar_url} /> } : {}),
+    },
+    ...(members.data ?? [])
+      .filter(m => m.email === null || m.email !== me?.email)
+      .map(m => ({
+        value: m.username,
+        label: m.name,
+        group: 'People',
+        mark: <PickerAvatar name={m.name} avatarUrl={m.avatar_url} />,
+      })),
+  ];
+  return (
+    <ReportMultiPicker
+      label="People"
+      values={values}
+      options={options}
+      loading={members.isPending}
+      searchable
+      onChange={onChange}
+      none="Everyone"
+      many={n => `${n} people`}
+      clearLabel="Everyone"
+      clearMark={<Users aria-hidden className="size-5 flex-none p-0.5 text-text-secondary" />}
+      filterPlaceholder="Filter people…"
     />
   );
 }

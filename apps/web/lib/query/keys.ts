@@ -105,6 +105,7 @@ export const queryKeys = {
 
   report: (name: ReportName, query: ReportQuery) => ['reports', name, query] as const,
   timesheetWorkItems: (query: ReportQuery) => ['reports', 'timesheet', 'work-items', query] as const,
+  issueFlowEvents: (query: ReportQuery) => ['reports', 'issue-flow', 'events', query] as const,
 
   // Every inbox read hangs off 'notifications', so marking something read can redraw them all at once.
   notifications: () => ['notifications'] as const,

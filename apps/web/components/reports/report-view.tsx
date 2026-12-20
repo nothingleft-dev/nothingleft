@@ -7,6 +7,7 @@ import { BurndownReport } from '@components/reports/burndown-report';
 import { AgeReport } from '@components/reports/age-report';
 import { TimeReport } from '@components/reports/time-report';
 import { GanttReport } from '@components/reports/gantt-report';
+import { IssueFlowReport } from '@components/reports/issue-flow-report';
 
 export function ReportView({ name }: { name: ReportName }) {
   switch (name) {
@@ -24,6 +25,8 @@ export function ReportView({ name }: { name: ReportName }) {
       return <TimeReport />;
     case 'gantt':
       return <GanttReport />;
+    case 'issue-flow':
+      return <IssueFlowReport />;
     default:
       return null;
   }

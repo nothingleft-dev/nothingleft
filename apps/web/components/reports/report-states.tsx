@@ -21,7 +21,7 @@ interface Widening {
   changes: ReportChanges;
 }
 
-// A period is widened by a longer one, not dropped: dropping it means This week again.
+// A period is widened by a longer one, not dropped: dropping it means This week again. A sprint is a period too.
 export const WIDER_PERIODS: readonly string[] = ['This month', 'This year'];
 
 function wideningsOf(filter: ReportFilter, period: string | null, wider: readonly string[]): Widening[] {
@@ -43,7 +43,7 @@ function wideningsOf(filter: ReportFilter, period: string | null, wider: readonl
         .filter(p => p !== period)
         .map(p => ({
           label: p,
-          changes: { period: p, from: null, to: null },
+          changes: { period: p, from: null, to: null, sprint: null },
         }));
   }
 }
@@ -191,7 +191,7 @@ export function ReportFailure({ message, onRetry }: { message: string; onRetry: 
   );
 }
 
-export type SkeletonShape = 'bars' | 'grid' | 'line' | 'gantt' | 'sheet';
+export type SkeletonShape = 'bars' | 'grid' | 'line' | 'gantt' | 'sheet' | 'flow';
 
 const BAR_WIDTHS = [78, 64, 52, 41, 33, 22, 15, 9];
 
@@ -288,7 +288,9 @@ export function ReportSkeleton({ shape, stats }: { shape: SkeletonShape; stats?:
           )}
         />
       ) : null}
-      {shape === 'sheet' ? (
+      {shape === 'flow' ? (
+        <FlowSkeleton />
+      ) : shape === 'sheet' ? (
         <SheetSkeleton />
       ) : shape === 'bars' ? (
         <BarTableSkeleton />
@@ -343,6 +345,58 @@ export function ReportSkeleton({ shape, stats }: { shape: SkeletonShape; stats?:
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+const FLOW_BARS = [
+  [58, 30, 8, 0],
+  [74, 46, 0, 12],
+  [66, 52, 14, 8],
+  [50, 58, 8, 14],
+  [82, 50, 0, 8],
+  [62, 40, 14, 0],
+  [70, 64, 8, 12],
+];
+
+/** Issue flow's measures are only known once it loads, so its stat row and columns hold places without names. */
+function FlowSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-4 border-y max-sm:grid-cols-2">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="flex flex-col gap-1.5 border-r py-3 pr-4 pl-4 first:pl-0 last:border-r-0">
+            <Skeleton className="my-1 h-5 w-12" />
+            <Skeleton className="h-3 w-20" />
+          </div>
+        ))}
+      </div>
+      <div className="flex h-56 items-end gap-[4%] border-b px-8">
+        {FLOW_BARS.map((group, i) => (
+          <div key={i} className="flex flex-1 items-end justify-center gap-1">
+            {group.map((h, j) => (
+              <Skeleton key={j} className="w-2.5 rounded-b-none" style={{ height: `${h}%` }} />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col">
+        <div className="flex h-12 items-end border-b pb-2">
+          <Skeleton className="h-3 w-16" />
+        </div>
+        {[0, 1, 2, 3, 4].map(i => (
+          <div key={i} className="flex h-10 items-center gap-2 border-b border-border-subtle">
+            <Skeleton className="size-6 flex-none rounded-full" />
+            <Skeleton className="h-3 w-32" />
+            <span className="flex-1" />
+            {[0, 1, 2, 3].map(j => (
+              <span key={j} className="flex w-28 justify-end max-sm:hidden">
+                <Skeleton className="h-3 w-8" />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

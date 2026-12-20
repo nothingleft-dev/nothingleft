@@ -220,7 +220,9 @@ export function ReportFrame<D extends FramedReport>({
                   variant="outline"
                   size="xs"
                   className={SUGGESTION}
-                  onClick={() => state.set({ period: p === DEFAULT_PERIOD ? null : p, from: null, to: null })}
+                  onClick={() =>
+                    state.set({ period: p === DEFAULT_PERIOD ? null : p, from: null, to: null, sprint: null })
+                  }
                 >
                   Use {p.toLowerCase()}
                 </Button>
