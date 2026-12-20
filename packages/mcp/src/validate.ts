@@ -3,7 +3,7 @@ import { t } from '@nothingleft/i18n';
 import { ToolError, type ToolErrorBody } from './errors.ts';
 import { code, list } from './render.ts';
 
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s
     .toLowerCase()
     .replace(/[\s_-]+/g, ' ')

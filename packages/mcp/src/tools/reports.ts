@@ -34,6 +34,7 @@ import { resolveOrganization } from '../organizations.ts';
 import { resolveUsername } from '../resolve.ts';
 import { code, date, handle, instant, join, more, person, table, untrusted } from '../render.ts';
 import { defineTool, type ToolContext } from '../tool.ts';
+import { fold } from '../validate.ts';
 
 const SCOPE = ['query', 'view', 'projects'] as const;
 const PERIOD = ['period', 'from', 'to'] as const;
@@ -431,7 +432,15 @@ function ruleText(event: 'created' | 'status', rule: FlowRule): [string, string]
 }
 
 function measureLine(
-  m: { name: string; event: 'created' | 'status'; show_rate: boolean; multi_valued?: boolean; rules: FlowRule[] },
+  m: {
+    name: string;
+    event: 'created' | 'status';
+    show_rate: boolean;
+    multi_valued?: boolean;
+    total?: number;
+    distinct_issues?: number;
+    rules: FlowRule[];
+  },
   color?: string,
 ): string {
   const parts =
@@ -441,6 +450,9 @@ function measureLine(
   return `- **${m.name}**${color ? ` (${color})` : ''} — ${[
     ...parts,
     `counts ${m.event === 'created' ? 'issues' : 'moves'}`,
+    m.event === 'status' && m.distinct_issues !== undefined && m.distinct_issues !== m.total
+      ? `on ${issues(m.distinct_issues)}`
+      : null,
     m.multi_valued ? 'an issue credited to several people counts in each of their rows' : null,
     m.show_rate ? 'rate: of the issues each person opened in the period, how many are in these statuses now' : null,
   ]
@@ -654,13 +666,15 @@ const measureInput = z.strictObject({
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(40)
     .describe('`actor` (who moved it), `created_by`, `assignee`, or a person field’s slug.'),
   show_rate: z.boolean().optional().describe('status: share of the issues each person opened that are in `into` now.'),
 });
 
-const creditBody = (credit: string) =>
-  (CREDITS as readonly string[]).includes(credit) ? { kind: credit } : { kind: 'field', field: credit };
+function creditBody(credit: string) {
+  const kind = CREDITS.find(k => fold(k) === fold(credit));
+  return kind ? { kind } : { kind: 'field', field: credit };
+}
 
 export const setIssueFlowSetup = defineTool({
   name: 'set_issue_flow_setup',
