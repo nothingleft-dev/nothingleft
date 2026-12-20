@@ -1061,7 +1061,7 @@ Brings back a deleted article within 14 days, with any sub-articles deleted alon
 
 ### `run_report`
 
-Runs one of nine reports and returns its table with the chart's series, the same numbers as the web chart. Issue reports are scoped by `query` and/or a saved `view`. An empty report says which filter produced nothing.
+Runs one of ten reports and returns its table with the chart's series, the same numbers as the web chart. Issue reports are scoped by `query` and/or a saved `view`. An empty report says which filter produced nothing.
 
 *Reads only.*
 
@@ -1079,16 +1079,65 @@ Runs one of nine reports and returns its table with the chart's series, the same
 | `include_unassigned` | boolean |  | issues-per-assignee: false leaves Unassigned out. |
 | `unresolved_only` | boolean |  | average-age: default true; false also measures resolved issues. |
 | `group_by` | string |  | average-age: a field or none. time: work_type (default), user, issue, project or attribute:<Name>. gantt: epic, assignee or none. |
-| `sprint` | string |  | burndown: sprint by name or slug; default the active one. |
+| `sprint` | string |  | burndown: by name or slug; default the active one. issue-flow: its dates as the period, e.g. `PP/Sprint 24`. |
 | `measure` | `story_points` · `issue_count` · `remaining_estimate` |  | burndown; default story_points. |
 | `period` | string |  | `Last week`, `This month`, `2026-09` or `2026-09-01 .. 2026-09-14`. Default This week. |
-| `from` | string |  | time, timesheet: first day, with `to`, instead of `period`. |
+| `from` | string |  | time, timesheet, issue-flow: first day, with `to`, instead of `period`. |
 | `to` | string |  | YYYY-MM-DD. |
-| `users` | list of string |  | timesheet: whose rows |
+| `interval` | `day` · `week` · `month` |  | issue-flow: trend buckets. |
+| `users` | list of string |  | timesheet, issue-flow: whose rows |
 | `user` | string |  | timesheet: this person’s work items instead of the grid. |
 | `org` | string |  |  |
 | `limit` | number |  | 1–50, default 20. |
 | `offset` | number |  | Rows to skip. Default 0. |
+
+### `list_issue_flow_events`
+
+The issues behind an issue flow count, newest first: one `measure`, optionally one row (`credited`) and trend `bucket`. Other arguments as run_report's.
+
+*Reads only.*
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `measure` | string | yes | By name. |
+| `credited` | string |  | A person, `system` or `none`. |
+| `bucket` | string |  | Its first day. |
+| `query` | string |  |  |
+| `view` | string |  |  |
+| `projects` | list of string |  |  |
+| `period` | string |  |  |
+| `from` | string |  | YYYY-MM-DD. |
+| `to` | string |  | YYYY-MM-DD. |
+| `sprint` | string |  |  |
+| `interval` | `day` · `week` · `month` |  |  |
+| `users` | list of string |  |  |
+| `limit` | number |  | 1–100, default 50. |
+| `offset` | number |  | Rows to skip. Default 0. |
+| `org` | string |  |  |
+
+### `get_issue_flow_setup`
+
+A project's issue flow measures and their rules, with the statuses and person fields a measure can name.
+
+*Reads only.*
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `project` | string | yes | Project key. |
+| `org` | string |  |  |
+
+### `set_issue_flow_setup`
+
+Replaces a project's issue flow measures, in order, or `reset: true` restores the defaults. Project Admin, admin:project.
+
+*Changes data.*
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `project` | string | yes | Project key. |
+| `measures` | list of object |  |  |
+| `reset` | `true` |  |  |
+| `org` | string |  |  |
 
 ## Notifications
 

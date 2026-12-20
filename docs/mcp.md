@@ -133,7 +133,7 @@ request_id `01937f2a-…`
 ### Conventions every tool follows
 
 - **Definitions cost context, so they are kept small (8c, 8 Nov 2026).** About 25k tokens
-  for all 120 tools (from ~45k), enforced by a test in `apps/api/test/mcp.routes.test.ts`:
+  for all 123 tools (from ~45k), enforced by a test in `apps/api/test/mcp.routes.test.ts`:
   105,000 characters in total and 3,200 per tool. With every description removed the tools
   would still cost ~15k tokens, so a smaller total means fewer tools, not fewer words.
   - Help shared by every tool (`org`, people, dates, durations, `limit`/`offset`,
@@ -764,7 +764,11 @@ Built in Phase 5 (27 Sep 2026) — [§ Built in 5](#built-in-5).
 `run_report` (`report` plus its parameters by name) → a markdown table plus the underlying
 series, for every report in [reports.md](./reports.md). The agent gets exactly the numbers the
 chart is drawn from; `report: time` is the time summary grouped by user, work type, issue,
-project or attribute.
+project or attribute. Issue flow (19 Dec 2026): `run_report` with `report: issue-flow` states each
+measure's rule above the table; `list_issue_flow_events` lists the issues behind a count
+(`issues:read`); `get_issue_flow_setup` reads a project's measures and `set_issue_flow_setup`
+replaces them or, with `reset: true`, restores the defaults (`admin:project`; a write, not a
+destructive tool, because no issue data is lost).
 
 ### Tags, managed
 

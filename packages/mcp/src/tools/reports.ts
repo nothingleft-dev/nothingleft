@@ -16,14 +16,23 @@ import {
   type ReportScope,
   type TimeReport,
   type TimesheetReport,
+  type IssueFlowCredit,
+  type IssueFlowEvent,
   type IssueFlowReport,
+  type IssueFlowSetup,
   type TimesheetWorkItem,
+  ISSUE_FLOW_CREDIT_KINDS,
+  ISSUE_FLOW_INTERVALS,
+  ISSUE_FLOW_MEASURE_NAME_MAX,
+  ISSUE_FLOW_MEASURES_MAX,
+  PALETTE_HUES,
 } from '@nothingleft/types';
 import * as arg from '../args.ts';
+import { path } from '../api.ts';
 import { ToolError } from '../errors.ts';
 import { resolveOrganization } from '../organizations.ts';
 import { resolveUsername } from '../resolve.ts';
-import { code, date, handle, join, more, person, table, untrusted } from '../render.ts';
+import { code, date, handle, instant, join, more, person, table, untrusted } from '../render.ts';
 import { defineTool, type ToolContext } from '../tool.ts';
 
 const SCOPE = ['query', 'view', 'projects'] as const;
@@ -40,7 +49,7 @@ const ARGUMENTS: Record<ReportName, { takes: readonly string[]; needs: readonly 
   time: { takes: [...SCOPE, ...PERIOD, 'group_by'], needs: [] },
   gantt: { takes: ['project', 'query', 'view', 'group_by'], needs: ['project'] },
   timesheet: { takes: [...SCOPE, ...PERIOD, 'users', 'user', 'limit', 'offset'], needs: [] },
-  'issue-flow': { takes: [...SCOPE, ...PERIOD, 'users'], needs: [] },
+  'issue-flow': { takes: [...SCOPE, ...PERIOD, 'sprint', 'interval', 'users'], needs: [] },
 };
 
 const TITLES: Record<ReportName, string> = {
@@ -81,7 +90,11 @@ const input = z.strictObject({
     .describe(
       'average-age: a field or none. time: work_type (default), user, issue, project or attribute:<Name>. gantt: epic, assignee or none.',
     ),
-  sprint: arg.sprint.optional().describe('burndown: sprint by name or slug; default the active one.'),
+  sprint: arg.sprint
+    .optional()
+    .describe(
+      'burndown: by name or slug; default the active one. issue-flow: its dates as the period, e.g. `PP/Sprint 24`.',
+    ),
   measure: z.enum(BURNDOWN_MEASURES).optional().describe('burndown; default story_points.'),
   period: z
     .string()
@@ -90,9 +103,10 @@ const input = z.strictObject({
     .max(100)
     .optional()
     .describe('`Last week`, `This month`, `2026-09` or `2026-09-01 .. 2026-09-14`. Default This week.'),
-  from: arg.calendarDate.optional().describe('time, timesheet: first day, with `to`, instead of `period`.'),
+  from: arg.calendarDate.optional().describe('time, timesheet, issue-flow: first day, with `to`, instead of `period`.'),
   to: arg.calendarDate.optional(),
-  users: arg.people('timesheet: whose rows').optional(),
+  interval: z.enum(ISSUE_FLOW_INTERVALS).optional().describe('issue-flow: trend buckets.'),
+  users: arg.people('timesheet, issue-flow: whose rows').optional(),
   user: arg.person.optional().describe('timesheet: this person’s work items instead of the grid.'),
   org: arg.org,
   limit: arg.limit,
@@ -100,12 +114,15 @@ const input = z.strictObject({
 });
 type Args = z.output<typeof input>;
 
-async function username(ctx: ToolContext, args: Args, who: string): Promise<string> {
+async function username(ctx: ToolContext, args: { org?: string | undefined }, who: string): Promise<string> {
   const trimmed = who.trim();
   if (trimmed.startsWith('@')) return trimmed.slice(1);
   if (trimmed.toLowerCase() === 'me') return 'me';
   return resolveUsername(ctx, await resolveOrganization(ctx, args.org), trimmed);
 }
+
+const usernames = async (ctx: ToolContext, args: { org?: string | undefined }, people: readonly string[]) =>
+  (await Promise.all(people.map(u => username(ctx, args, u)))).join(',');
 
 function checkArguments(args: Args) {
   const { takes, needs } = ARGUMENTS[args.report];
@@ -380,6 +397,112 @@ function renderTimesheet(r: TimesheetReport): string {
   );
 }
 
+const either = (names: readonly string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
+
+function creditText(event: 'created' | 'status', credit: IssueFlowCredit): string {
+  switch (credit.kind) {
+    case 'actor':
+      return event === 'created' ? 'who created it' : 'who moved it';
+    case 'created_by':
+      return event === 'created' ? 'who created it' : 'who created the issue';
+    case 'assignee':
+      return 'the assignee';
+    case 'field':
+      return `the person in ${credit.field?.name ?? 'a person field'}`;
+  }
+}
+
+interface FlowRule {
+  projects: readonly string[];
+  into: readonly string[];
+  from: readonly string[] | null;
+  credit: IssueFlowCredit;
+}
+
+function ruleText(event: 'created' | 'status', rule: FlowRule): [string, string] {
+  const what =
+    event === 'created'
+      ? 'issues created'
+      : rule.into.length === 0
+        ? 'no statuses chosen, so it counts nothing'
+        : `moves ${rule.from?.length ? `from ${either(rule.from)} ` : ''}into ${either(rule.into)}`;
+  return [what, `credited to ${creditText(event, rule.credit)}`];
+}
+
+function measureLine(
+  m: { name: string; event: 'created' | 'status'; show_rate: boolean; multi_valued?: boolean; rules: FlowRule[] },
+  color?: string,
+): string {
+  const parts =
+    m.rules.length === 1
+      ? ruleText(m.event, m.rules[0]!)
+      : m.rules.map(r => `in ${r.projects.join(', ')}: ${ruleText(m.event, r).join(', ')}`);
+  return `- **${m.name}**${color ? ` (${color})` : ''} — ${[
+    ...parts,
+    `counts ${m.event === 'created' ? 'issues' : 'moves'}`,
+    m.multi_valued ? 'an issue credited to several people counts in each of their rows' : null,
+    m.show_rate ? 'rate: of the issues each person opened in the period, how many are in these statuses now' : null,
+  ]
+    .filter(Boolean)
+    .join('; ')}`;
+}
+
+type FlowRate = IssueFlowReport['totals']['rates'][number];
+const rateCell = (rate: FlowRate | undefined) =>
+  !rate || rate.of === 0 ? '—' : `${rate.count} of ${rate.of} · ${rate.share}%`;
+
+const BUCKET_HEADER = { day: 'Day', week: 'Week from', month: 'Month from' } as const;
+
+function renderIssueFlow(r: IssueFlowReport): string {
+  const rated = r.measures.flatMap((m, i) => (m.show_rate ? [i] : []));
+  const cells = (counts: number[], rates: FlowRate[]) => [...counts.map(String), ...rated.map(i => rateCell(rates[i]))];
+  const none = r.rows.find(row => row.kind === 'none');
+  const trend = r.buckets.length > 1 && r.rows.length > 0;
+  return join(
+    scopeLine('Issue flow', r.scope, null),
+    emptyBlock(r.empty),
+    r.measures.map(m => measureLine(m)).join('\n'),
+    r.rows.length
+      ? table(
+          ['Person', ...r.measures.map(m => m.name), ...rated.map(i => `${r.measures[i]!.name} rate`)],
+          [
+            ...r.rows.map(row => [
+              row.kind === 'person' ? person(row.member) : row.label,
+              ...cells(row.counts, row.rates),
+            ]),
+            ['Total', ...cells(r.totals.counts, r.totals.rates)],
+          ],
+        )
+      : null,
+    r.rows.some(row => row.kind === 'system')
+      ? '**System** is changes no person made, such as automations and git closing keywords.'
+      : null,
+    none ? `**${none.label}** is issues whose credited field was empty.` : null,
+    r.measures.some(m => m.multi_valued)
+      ? 'Total counts each issue or move once, so it can be less than the rows added up.'
+      : null,
+    r.unrecognised.count
+      ? `${r.unrecognised.count} status ${r.unrecognised.count === 1 ? 'change names a status' : 'changes name statuses'} these projects no longer have, so ${r.unrecognised.count === 1 ? 'it is' : 'they are'} not counted: ${r.unrecognised.statuses.map(code).join(', ')}.`
+      : null,
+    r.truncated ? `Only the first ${r.rows.length} rows are listed.` : null,
+    trend
+      ? join(
+          `Chart: one bar per measure for each ${r.interval}; this is the series.`,
+          table(
+            [BUCKET_HEADER[r.interval], ...r.measures.map(m => m.name)],
+            r.buckets.map((b, i) => [date(b.from), ...r.measures.map(m => String(m.series[i] ?? 0))]),
+          ),
+        )
+      : r.rows.length
+        ? 'Chart: none, as the period is a single bucket.'
+        : null,
+    r.rows.length
+      ? 'list_issue_flow_events lists the issues behind a count: pass `measure`, and `credited` or `bucket` for one cell.'
+      : null,
+  );
+}
+
 const RENDER: { [N in ReportName]: (report: never) => string } = {
   'issues-per-assignee': renderDistribution,
   'issues-per-project': renderDistribution,
@@ -390,14 +513,14 @@ const RENDER: { [N in ReportName]: (report: never) => string } = {
   time: renderTime,
   gantt: renderGantt,
   timesheet: renderTimesheet,
-  'issue-flow': (r: IssueFlowReport) => r.empty?.message ?? '',
+  'issue-flow': renderIssueFlow,
 };
 
 export const runReport = defineTool({
   name: 'run_report',
   title: 'Run a report',
   description:
-    "Runs one of nine reports and returns its table with the chart's series, the same numbers as the web chart. Issue reports are scoped by `query` and/or a saved `view`. An empty report says which filter produced nothing.",
+    "Runs one of ten reports and returns its table with the chart's series, the same numbers as the web chart. Issue reports are scoped by `query` and/or a saved `view`. An empty report says which filter produced nothing.",
   input,
   kind: 'read',
   endpoints: [
@@ -411,6 +534,7 @@ export const runReport = defineTool({
     'GET /v1/reports/gantt',
     'GET /v1/reports/timesheet',
     'GET /v1/reports/timesheet/work-items',
+    'GET /v1/reports/issue-flow',
   ],
   async run(ctx, args) {
     checkArguments(args);
@@ -432,6 +556,7 @@ export const runReport = defineTool({
       period: args.period,
       from: args.from,
       to: args.to,
+      interval: args.interval,
     };
     if (args.report === 'timesheet' && args.user) {
       const user = await username(ctx, args, args.user);
@@ -470,10 +595,207 @@ export const runReport = defineTool({
         ),
       };
     }
-    if (args.users?.length) {
-      query['users'] = (await Promise.all(args.users.map(u => username(ctx, args, u)))).join(',');
-    }
+    if (args.users?.length) query['users'] = await usernames(ctx, args, args.users);
     const res = await ctx.api.get<{ report: ReportName }>(`/v1/reports/${args.report}`, { ...scope, query });
     return { markdown: RENDER[args.report](res.data as never) };
+  },
+});
+
+const scopeOf = (org: string | undefined) => (org ? { org } : {});
+
+function renderSetup(s: IssueFlowSetup): string {
+  return join(
+    `**Issue flow setup of ${s.project.key}** — ${
+      s.is_default ? 'the defaults, which follow the status categories, so a new Done status counts as Closed' : 'saved'
+    }`,
+    s.measures
+      .map(m =>
+        measureLine(
+          { ...m, rules: [{ projects: [s.project.key], into: m.into, from: m.from, credit: m.credit }] },
+          m.color,
+        ),
+      )
+      .join('\n'),
+    `Statuses: ${s.statuses.map(x => `${x.name} (${x.category})`).join(', ')}.`,
+    s.person_fields.length
+      ? `Person fields a measure can credit: ${s.person_fields.map(f => `${code(f.slug)} ${f.name}`).join(', ')}.`
+      : 'No person fields: a measure credits who moved it, who created the issue, or the assignee.',
+    s.can_edit ? null : 'You can read this setup; changing it needs a Project Admin and a token with admin:project.',
+  );
+}
+
+export const getIssueFlowSetup = defineTool({
+  name: 'get_issue_flow_setup',
+  title: 'Get the issue flow setup',
+  description:
+    "A project's issue flow measures and their rules, with the statuses and person fields a measure can name.",
+  input: z.strictObject({ project: arg.project, org: arg.org }),
+  kind: 'read',
+  endpoints: ['GET /v1/projects/{key}/issue-flow'],
+  async run(ctx, args) {
+    const key = args.project.toUpperCase();
+    const { data } = await ctx.api.get<IssueFlowSetup>(path`/v1/projects/${key}/issue-flow`, scopeOf(args.org));
+    return { markdown: renderSetup(data) };
+  },
+});
+
+const statusNames = z.array(z.string().trim().min(1).max(100)).max(100);
+const CREDITS = ISSUE_FLOW_CREDIT_KINDS.filter(k => k !== 'field');
+
+const measureInput = z.strictObject({
+  name: z.string().trim().min(1).max(ISSUE_FLOW_MEASURE_NAME_MAX),
+  color: z.enum(PALETTE_HUES),
+  event: z
+    .enum(['created', 'status'])
+    .describe('created: at most one; the base of rates. status: a move into `into`, by status name.'),
+  into: statusNames.optional(),
+  from: statusNames.optional().describe('status: only moves out of these.'),
+  credit: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('`actor` (who moved it), `created_by`, `assignee`, or a person field’s slug.'),
+  show_rate: z.boolean().optional().describe('status: share of the issues each person opened that are in `into` now.'),
+});
+
+const creditBody = (credit: string) =>
+  (CREDITS as readonly string[]).includes(credit) ? { kind: credit } : { kind: 'field', field: credit };
+
+export const setIssueFlowSetup = defineTool({
+  name: 'set_issue_flow_setup',
+  title: 'Set the issue flow setup',
+  description:
+    "Replaces a project's issue flow measures, in order, or `reset: true` restores the defaults. Project Admin, admin:project.",
+  input: z.strictObject({
+    project: arg.project,
+    measures: z.array(measureInput).min(1).max(ISSUE_FLOW_MEASURES_MAX).optional(),
+    reset: z.literal(true).optional(),
+    org: arg.org,
+  }),
+  kind: 'write',
+  scopes: ['issues:read', 'admin:project'],
+  endpoints: ['PUT /v1/projects/{key}/issue-flow', 'DELETE /v1/projects/{key}/issue-flow'],
+  async run(ctx, args) {
+    if ((args.measures === undefined) === (args.reset === undefined)) {
+      throw ToolError.local(
+        'mcp.invalid_arguments',
+        { tool: 'set_issue_flow_setup' },
+        {
+          hints: ['Pass `measures` to replace the setup, or `reset: true` to go back to the defaults; one of the two.'],
+        },
+      );
+    }
+    const key = args.project.toUpperCase();
+    const url = path`/v1/projects/${key}/issue-flow`;
+    if (args.reset) {
+      const { data } = await ctx.api.send<IssueFlowSetup>('DELETE', url, scopeOf(args.org));
+      return { markdown: join(`Reset ${key} to the defaults.`, renderSetup(data)) };
+    }
+    const measures = args.measures!.map(m => ({
+      name: m.name,
+      color: m.color,
+      event: m.event,
+      ...(m.into ? { into: m.into } : {}),
+      ...(m.from ? { from: m.from } : {}),
+      credit: creditBody(m.credit),
+      ...(m.show_rate === undefined ? {} : { show_rate: m.show_rate }),
+    }));
+    const { data } = await ctx.api.send<IssueFlowSetup>('PUT', url, { body: { measures }, ...scopeOf(args.org) });
+    return {
+      markdown: join(
+        `Saved ${data.measures.length} ${data.measures.length === 1 ? 'measure' : 'measures'} for ${key}.`,
+        renderSetup(data),
+      ),
+    };
+  },
+});
+
+const changeOf = (e: IssueFlowEvent) =>
+  e.from === null && e.to === null ? 'created' : `${e.from ?? '—'} → ${e.to ?? '—'}`;
+
+export const listIssueFlowEvents = defineTool({
+  name: 'list_issue_flow_events',
+  title: 'List issue flow events',
+  description:
+    "The issues behind an issue flow count, newest first: one `measure`, optionally one row (`credited`) and trend `bucket`. Other arguments as run_report's.",
+  input: z.strictObject({
+    measure: z.string().trim().min(1).max(ISSUE_FLOW_MEASURE_NAME_MAX).describe('By name.'),
+    credited: z.string().trim().min(1).max(100).optional().describe('A person, `system` or `none`.'),
+    bucket: arg.calendarDate.optional().describe('Its first day.'),
+    query: z.string().max(2000).optional(),
+    view: z.string().trim().min(1).max(100).optional(),
+    projects: z.array(z.string().trim().min(1).max(20)).max(100).optional(),
+    period: z.string().trim().min(1).max(100).optional(),
+    from: arg.calendarDate.optional(),
+    to: arg.calendarDate.optional(),
+    sprint: z.string().trim().min(1).max(100).optional(),
+    interval: z.enum(ISSUE_FLOW_INTERVALS).optional(),
+    users: z.array(arg.person).max(50).optional(),
+    limit: z.number().int().min(1).max(100).optional().describe('1–100, default 50.'),
+    offset: arg.offset,
+    org: arg.org,
+  }),
+  kind: 'read',
+  endpoints: ['GET /v1/reports/issue-flow/events'],
+  async run(ctx, args) {
+    const credited =
+      args.credited === undefined
+        ? undefined
+        : ['system', 'none'].includes(args.credited.toLowerCase())
+          ? args.credited.toLowerCase()
+          : await username(ctx, args, args.credited);
+    const res = await ctx.api.get<IssueFlowEvent[]>('/v1/reports/issue-flow/events', {
+      ...scopeOf(args.org),
+      query: {
+        measure: args.measure,
+        credited,
+        bucket: args.bucket,
+        q: args.query,
+        view: args.view,
+        projects: args.projects?.map(p => p.toUpperCase()).join(','),
+        period: args.period,
+        from: args.from,
+        to: args.to,
+        sprint: args.sprint,
+        interval: args.interval,
+        users: args.users?.length ? await usernames(ctx, args, args.users) : undefined,
+        limit: args.limit ?? 50,
+        offset: args.offset ?? 0,
+      },
+    });
+    const zone = await ctx.timeZone();
+    const total = res.pagination?.total ?? res.data.length;
+    const who =
+      credited === undefined
+        ? null
+        : credited === 'system'
+          ? 'System'
+          : credited === 'none'
+            ? 'the no-value row'
+            : credited === 'me'
+              ? 'you'
+              : handle(credited);
+    return {
+      markdown: join(
+        `**${args.measure}** — ${total} ${total === 1 ? 'event' : 'events'}${who ? `, credited to ${who}` : ''}${
+          args.bucket ? `, in the bucket from ${date(args.bucket)}` : ''
+        }, newest first`,
+        res.data.length
+          ? table(
+              ['Issue', 'Title', 'When', 'Change', 'By', 'Credited'],
+              res.data.map(e => [
+                `${e.issue.key}${e.issue.resolved ? ' (resolved)' : ''}`,
+                e.issue.title,
+                instant(e.at, zone),
+                changeOf(e),
+                e.actor ? person(e.actor) : 'System',
+                e.credited ? person(e.credited) : '—',
+              ]),
+            )
+          : 'No events match.',
+        more(res.pagination, res.data.length),
+      ),
+    };
   },
 });
